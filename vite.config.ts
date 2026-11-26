@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const host = process.env.TAURI_DEV_HOST;
+const isTauriBuild = Boolean(process.env.TAURI_ENV_PLATFORM);
 
 // https://vite.dev/config/
 export default defineConfig(async () => ({
@@ -10,6 +11,9 @@ export default defineConfig(async () => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Desktop assets ship with the executable. Retire any service worker
+      // installed by older builds so it cannot serve a previous app version.
+      selfDestroying: isTauriBuild,
       includeAssets: ['icon.ico', 'app-icon.png'],
       manifest: {
         name: 'Youtube Playlist Shuffler',
