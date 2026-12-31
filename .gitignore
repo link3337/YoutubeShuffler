@@ -25,3 +25,6 @@ dist-ssr
 
 yt-dlp/*
 test-results/*
+
+# Written by the app during playback
+current_song.txt

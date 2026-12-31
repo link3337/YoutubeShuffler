@@ -6,6 +6,7 @@ type ImportedPlaylistsCardProps = {
   playlists: ImportedPlaylistSummary[];
   onLoadPlaylist: (id: string) => void;
   onDeletePlaylist: (id: string) => void;
+  onExportPlaylist: (id: string) => void;
   onRenamePlaylist: (id: string, nextName: string) => void;
   onAddSong: (id: string, input: string) => Promise<{ ok: boolean; text: string }>;
   onSaveQueue: () => void;
@@ -25,6 +26,7 @@ export function ImportedPlaylistsCard({
   playlists,
   onLoadPlaylist,
   onDeletePlaylist,
+  onExportPlaylist,
   onRenamePlaylist,
   onAddSong,
   onSaveQueue,
@@ -91,7 +93,7 @@ export function ImportedPlaylistsCard({
 
         {!playlists.length ? (
           <Text size="sm" c="dimmed">
-            No imported playlists saved yet. Import a yt-dlp JSON or playlist HTML to save it here.
+            No imported playlists saved yet. Import a playlist to save it here.
           </Text>
         ) : (
           <Stack gap="xs">
@@ -161,6 +163,13 @@ export function ImportedPlaylistsCard({
                       }}
                     >
                       Add song
+                    </Button>
+                    <Button
+                      size="compact-sm"
+                      variant="light"
+                      onClick={() => onExportPlaylist(playlist.id)}
+                    >
+                      Export
                     </Button>
                     <Button
                       size="compact-sm"

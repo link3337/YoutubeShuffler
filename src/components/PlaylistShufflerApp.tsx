@@ -31,6 +31,7 @@ import {
   fisherYatesShuffle,
   isPrivateVideoTitle,
   parsePlaylistHtml,
+  parseSharedPlaylist,
   parseYtDlpJson,
   sanitizeTitleForTextFile,
   uniqueBy
@@ -139,6 +140,7 @@ export type PlaylistShufflerOutletContext = {
   importedPlaylists: ImportedPlaylistSummary[];
   handleLoadImportedPlaylist: (id: string) => void;
   handleDeleteImportedPlaylist: (id: string) => void;
+  handleExportImportedPlaylist: (id: string) => void;
   handleRenameImportedPlaylist: (id: string, nextName: string) => void;
   handleAddSongToImportedPlaylist: (
     id: string,
@@ -1154,15 +1156,20 @@ export default function PlaylistShufflerApp({
     }
   }, []);
 
-  const importYtdlpJson = useCallback(
-    async (text: string, name: string) => {
+  const importPlaylistJson = useCallback(
+    async (text: string, fallbackName: string) => {
+      const shared = parseSharedPlaylist(text);
       const items = uniqueBy(
-        await restoreSavedTitles(parseYtDlpJson(text)),
+        await restoreSavedTitles(shared?.items ?? parseYtDlpJson(text)),
         (item) => item.videoId
       );
-      setQueueAndPlay(items, 'yt-dlp import');
+      setQueueAndPlay(items, shared ? 'Shared playlist' : 'yt-dlp import');
       try {
-        const savedSummary = await saveImportedPlaylist({ name, source: 'yt-dlp', items });
+        const savedSummary = await saveImportedPlaylist({
+          name: shared?.name || fallbackName,
+          source: shared ? 'shared' : 'yt-dlp',
+          items
+        });
         setQueueSourcePlaylist({
           id: savedSummary.id,
           name: savedSummary.name,
@@ -1189,7 +1196,7 @@ export default function PlaylistShufflerApp({
         setStatus('Fetching playlist...');
         const text = (await safeInvoke<string>('fetch_playlist', { playlistId })) ?? '';
         const { title } = JSON.parse(text) as { title?: string };
-        await importYtdlpJson(text, title || playlistId);
+        await importPlaylistJson(text, title || playlistId);
         return true;
       } catch (error) {
         setStatus('');
@@ -1197,7 +1204,7 @@ export default function PlaylistShufflerApp({
         return false;
       }
     },
-    [importYtdlpJson, setStatus, updateMessage]
+    [importPlaylistJson, setStatus, updateMessage]
   );
 
   const handleYtdlpFileChange = useCallback(
@@ -1210,9 +1217,9 @@ export default function PlaylistShufflerApp({
 
       try {
         updateMessage('');
-        setStatus('Reading yt-dlp JSON...');
+        setStatus('Reading playlist JSON...');
         const text = await file.text();
-        await importYtdlpJson(
+        await importPlaylistJson(
           text,
           deriveImportedPlaylistName(file.name || '', 'yt-dlp import')
         );
@@ -1221,7 +1228,7 @@ export default function PlaylistShufflerApp({
         updateMessage(String(error instanceof Error ? error.message : error));
       }
     },
-    [deriveImportedPlaylistName, importYtdlpJson, updateMessage]
+    [deriveImportedPlaylistName, importPlaylistJson, updateMessage]
   );
 
   const handleHtmlFileChange = useCallback(
@@ -1296,6 +1303,34 @@ export default function PlaylistShufflerApp({
       })();
     },
     [refreshImportedPlaylists, setQueueAndPlay, updateMessage]
+  );
+
+  const handleExportImportedPlaylist = useCallback(
+    (id: string) => {
+      void (async () => {
+        try {
+          const saved = await getImportedPlaylist(id);
+          if (!saved) {
+            throw new Error('Saved playlist not found.');
+          }
+
+          const fileName = saved.name.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim() || 'playlist';
+          downloadJson(
+            {
+              kind: 'ytpl-playlist',
+              name: saved.name,
+              createdAt: new Date().toISOString(),
+              items: saved.items
+            },
+            `${fileName}.json`
+          );
+          updateMessage(`Exported "${saved.name}". Send the file to share the playlist.`, true);
+        } catch (error) {
+          updateMessage(`Could not export playlist: ${String(error)}`);
+        }
+      })();
+    },
+    [updateMessage]
   );
 
   const handleDeleteImportedPlaylist = useCallback(
@@ -1709,6 +1744,7 @@ export default function PlaylistShufflerApp({
     importedPlaylists,
     handleLoadImportedPlaylist,
     handleDeleteImportedPlaylist,
+    handleExportImportedPlaylist,
     handleRenameImportedPlaylist,
     handleAddSongToImportedPlaylist,
     handleSaveQueueAsPlaylist,

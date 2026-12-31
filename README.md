@@ -10,6 +10,10 @@ The app ships with a fixed yt-dlp version, which `npm run tauri` downloads and v
 
 The hosted website cannot run yt-dlp, so use a JSON export there, as described below.
 
+## Share a playlist
+
+Click **Export** on a saved playlist and send the file. Others load it with **Import playlist .json**, in the desktop app or on the website. Files from **Export queue JSON** work too.
+
 ## download [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation)
 
 For a faster export that only lists playlist entries, you can use `--flat-playlist`:

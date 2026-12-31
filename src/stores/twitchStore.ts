@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { isTauriRuntime, safeInvoke } from '../utils/tauri';
+import { usePlaylistStore } from './playlistStore';
 
 const TWITCH_STORE_STORAGE_KEY = 'ytpl_twitch_store';
 
@@ -62,7 +64,8 @@ export const useTwitchStore = create<TwitchStoreState>()(
       partialize: (state) => ({
         twitchChannel: state.twitchChannel,
         twitchUsername: state.twitchUsername,
-        twitchOauthToken: state.twitchOauthToken,
+        // The desktop app keeps the token in the system's credential store instead.
+        ...(isTauriRuntime() ? {} : { twitchOauthToken: state.twitchOauthToken }),
         shadowbannedUsers: state.shadowbannedUsers,
         blacklistedSongs: state.blacklistedSongs,
         maxRequestsPerUser: state.maxRequestsPerUser
@@ -70,3 +73,43 @@ export const useTwitchStore = create<TwitchStoreState>()(
     }
   )
 );
+
+const reportTokenError = (action: string, error: unknown) =>
+  usePlaylistStore
+    .getState()
+    .updateMessage(`Could not ${action} the Twitch token securely: ${String(error)}`);
+
+/** Desktop only; on the website the store itself persists the token. */
+export async function saveTwitchToken(): Promise<void> {
+  try {
+    await safeInvoke('save_twitch_token', {
+      token: useTwitchStore.getState().twitchOauthToken.trim()
+    });
+  } catch (error) {
+    reportTokenError('save', error);
+  }
+}
+
+export async function initializeTwitchToken(): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+
+  try {
+    // Older versions left the token in localStorage, from where the store has just read it.
+    const plainTextToken = useTwitchStore.getState().twitchOauthToken.trim();
+    if (plainTextToken) {
+      await safeInvoke('save_twitch_token', { token: plainTextToken });
+      // Any update rewrites localStorage, now without the token.
+      useTwitchStore.setState({});
+      return;
+    }
+
+    const token = await safeInvoke<string | null>('load_twitch_token');
+    if (token && !useTwitchStore.getState().twitchOauthToken) {
+      useTwitchStore.setState({ twitchOauthToken: token });
+    }
+  } catch (error) {
+    reportTokenError('load', error);
+  }
+}

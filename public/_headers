@@ -1,0 +1,4 @@
+# Served by Cloudflare. Keep the policy in line with "csp" in src-tauri/tauri.conf.json.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.youtube.com; connect-src 'self' https://www.youtube.com https://id.twitch.tv https://api.twitch.tv wss://irc-ws.chat.twitch.tv; object-src 'none'; base-uri 'self'
+  X-Content-Type-Options: nosniff

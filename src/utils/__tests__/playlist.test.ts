@@ -6,6 +6,7 @@ import {
   formatDuration,
   isPrivateVideoTitle,
   parsePlaylistHtml,
+  parseSharedPlaylist,
   parseYtDlpJson,
   sanitizeTitleForTextFile,
   uniqueBy
@@ -59,6 +60,34 @@ describe('playlist utils', () => {
     expect(extractPlaylistId('dQw4w9WgXcQ')).toBeNull();
     expect(extractPlaylistId(`https://notyoutube.com/playlist?list=${id}`)).toBeNull();
     expect(extractPlaylistId('')).toBeNull();
+  });
+
+  it('parseSharedPlaylist keeps only valid songs from exported files', () => {
+    const result = parseSharedPlaylist(
+      JSON.stringify({
+        kind: 'ytpl-playlist',
+        name: ' My\nmix ',
+        items: [
+          { videoId: 'dQw4w9WgXcQ', title: 'Song', durationSeconds: 60, extra: 'dropped' },
+          { videoId: 'kJQP7kiw5Fk', title: 42, durationSeconds: 'long' },
+          { videoId: '../../evil?x=1', title: 'Bad ID' },
+          { title: 'No ID' },
+          null
+        ]
+      })
+    );
+    expect(result).toEqual({
+      name: 'My mix',
+      items: [
+        { videoId: 'dQw4w9WgXcQ', title: 'Song', durationSeconds: 60 },
+        { videoId: 'kJQP7kiw5Fk', title: 'kJQP7kiw5Fk' }
+      ]
+    });
+  });
+
+  it('parseSharedPlaylist leaves other files to the yt-dlp parser', () => {
+    expect(parseSharedPlaylist('{"entries":[]}')).toBeNull();
+    expect(() => parseSharedPlaylist('{"kind":"ytpl-queue","items":{}}')).toThrow(/no songs/);
   });
 
   it('sanitizeTitleForTextFile trims and normalizes spaces', () => {

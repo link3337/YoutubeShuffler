@@ -1,8 +1,9 @@
+mod twitch_token;
 mod ytdlp;
 
 use std::fs;
 use std::path::PathBuf;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
 /// Older builds installed a service worker that serves the assets of the version
@@ -62,7 +63,20 @@ pub fn run() {
         })
         .build();
 
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Two windows would overwrite each other's saved queue. Development builds may still run
+    // next to the installed app. This plugin has to be registered first.
+    if !cfg!(debug_assertions) {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }));
+    }
+
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_log::Builder::new().build())
@@ -88,7 +102,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             write_now_playing,
             log_info,
-            ytdlp::fetch_playlist
+            ytdlp::fetch_playlist,
+            twitch_token::load_twitch_token,
+            twitch_token::save_twitch_token
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

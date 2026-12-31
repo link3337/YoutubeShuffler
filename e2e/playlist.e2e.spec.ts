@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -128,4 +129,73 @@ test('website does not offer import by URL', async ({ page }) => {
   await page.goto('/home');
   await expect(page.getByRole('button', { name: 'Open Manual Input' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'YouTube playlist URL' })).toHaveCount(0);
+});
+
+test('an exported playlist can be imported by someone else', async ({ page, browser }) => {
+  await page.goto('/home');
+  await page.locator('input[type="file"][accept*=".json"]').setInputFiles(fixturePath);
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const file = await (await downloadPromise).path();
+
+  const context = await browser.newContext();
+  const friend = await context.newPage();
+  await friend.goto('/home');
+  await friend.locator('input[type="file"][accept*=".json"]').setInputFiles({
+    name: 'renamed.json',
+    mimeType: 'application/json',
+    buffer: readFileSync(file)
+  });
+
+  // The name comes from the export, not from the file name.
+  await expect(friend.getByText('shared', { exact: true })).toBeVisible();
+  await expect(friend.getByText('playlist', { exact: true })).toBeVisible();
+  await expect(friend.getByRole('button', { name: /^4\./ })).toBeVisible();
+  await context.close();
+});
+
+test('desktop app moves the Twitch token out of localStorage', async ({ page }) => {
+  await page.addInitScript(() => {
+    const credentials = JSON.parse(sessionStorage.getItem('credentials') || '{}');
+    if (!sessionStorage.getItem('credentials')) {
+      localStorage.setItem(
+        'ytpl_twitch_store',
+        JSON.stringify({
+          state: { twitchChannel: 'me', twitchOauthToken: 'oauth:old' },
+          version: 0
+        })
+      );
+    }
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        transformCallback: () => 0,
+        invoke: async (command: string, args: { token: string }) => {
+          if (command === 'load_twitch_token') {
+            return credentials.token ?? null;
+          }
+          if (command === 'save_twitch_token') {
+            credentials.token = args.token;
+            sessionStorage.setItem('credentials', JSON.stringify(credentials));
+          }
+          return 0;
+        }
+      }
+    });
+  });
+  const localData = () => page.evaluate(() => localStorage.getItem('ytpl_twitch_store'));
+  const token = page.getByLabel('OAuth token');
+
+  await page.goto('/settings');
+  await expect(token).toHaveValue('oauth:old');
+  await expect.poll(localData).not.toContain('oauth:old');
+  expect(await localData()).toContain('"me"');
+
+  await page.reload();
+  await expect(token).toHaveValue('oauth:old');
+
+  await token.fill('oauth:new');
+  await token.blur();
+  await page.reload();
+  await expect(token).toHaveValue('oauth:new');
+  expect(await localData()).not.toContain('oauth:');
 });

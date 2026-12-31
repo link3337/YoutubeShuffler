@@ -6,6 +6,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
+import { initializeTwitchToken } from './stores/twitchStore';
 
 const colorSchemeManager = localStorageColorSchemeManager({
   key: 'ytpl-color-scheme'
@@ -14,6 +15,8 @@ const colorSchemeManager = localStorageColorSchemeManager({
 registerSW({
   immediate: true
 });
+
+void initializeTwitchToken();
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

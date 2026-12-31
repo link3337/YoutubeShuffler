@@ -23,7 +23,15 @@ export function FaqModal({ opened, onClose }: FaqModalProps) {
             Export a playlist JSON with{' '}
             <Code>yt-dlp --flat-playlist -J "PLAYLIST_URL" &gt; playlist.json</Code>
           </List.Item>
-          <List.Item>Then use Import yt-dlp playlist.json in the app.</List.Item>
+          <List.Item>Then use Import playlist .json in the app.</List.Item>
+        </List>
+        <Divider />
+        <Text fw={600}>Share a playlist</Text>
+        <List size="sm" spacing="xs">
+          <List.Item>Click Export on a saved playlist and send the file to someone.</List.Item>
+          <List.Item>
+            They open it with Import playlist .json, in the app or on the website.
+          </List.Item>
         </List>
         <Divider />
         <Text fw={600}>Generate Twitch token</Text>

@@ -10,7 +10,7 @@ import {
   TextInput,
   Textarea
 } from '@mantine/core';
-import { useTwitchStore } from '../stores/twitchStore';
+import { saveTwitchToken, useTwitchStore } from '../stores/twitchStore';
 import { normalizeTwitchChannelInput } from '../utils/twitch';
 
 type TwitchRequestCardProps = {
@@ -76,6 +76,7 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
           placeholder="oauth:xxxxxxxxxxxxxxxx"
           value={oauthToken}
           onChange={(event) => onOauthTokenChange(event.currentTarget.value)}
+          onBlur={() => void saveTwitchToken()}
           disabled={active}
         />
 

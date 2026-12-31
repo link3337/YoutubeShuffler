@@ -66,7 +66,7 @@ export function ImportCard({
 
         <Group gap="xs" wrap="wrap">
           <Button variant="light" onClick={onImportYtdlp}>
-            Import yt-dlp <Code>playlist.json</Code>
+            Import playlist <Code>.json</Code>
           </Button>
           <Button variant="light" onClick={onImportHtml}>
             Import playlist page source <Code>.html</Code>

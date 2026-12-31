@@ -30,6 +30,7 @@ export default function HomeRoute() {
     importedPlaylists,
     handleLoadImportedPlaylist,
     handleDeleteImportedPlaylist,
+    handleExportImportedPlaylist,
     handleRenameImportedPlaylist,
     handleAddSongToImportedPlaylist,
     handleSaveQueueAsPlaylist,
@@ -56,6 +57,7 @@ export default function HomeRoute() {
           playlists={importedPlaylists}
           onLoadPlaylist={handleLoadImportedPlaylist}
           onDeletePlaylist={handleDeleteImportedPlaylist}
+          onExportPlaylist={handleExportImportedPlaylist}
           onRenamePlaylist={handleRenameImportedPlaylist}
           onAddSong={handleAddSongToImportedPlaylist}
           onSaveQueue={handleSaveQueueAsPlaylist}

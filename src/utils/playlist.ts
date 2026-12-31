@@ -249,6 +249,39 @@ export function parseYtDlpJson(text: string): VideoItem[] {
   return items;
 }
 
+const MAX_SHARED_NAME_LENGTH = 200;
+
+/** Reads files written by this app's own exports. They may come from other people. */
+export function parseSharedPlaylist(text: string): { name: string; items: VideoItem[] } | null {
+  const data = JSON.parse(text) as { kind?: unknown; name?: unknown; items?: unknown } | null;
+  if (data?.kind !== 'ytpl-queue' && data?.kind !== 'ytpl-playlist') {
+    return null;
+  }
+
+  const cleanText = (value: unknown) =>
+    typeof value === 'string'
+      ? sanitizeTitleForTextFile(value).slice(0, MAX_SHARED_NAME_LENGTH)
+      : '';
+  const items: VideoItem[] = [];
+  for (const entry of Array.isArray(data.items) ? data.items : []) {
+    const { videoId, title, durationSeconds } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof videoId !== 'string' || !YOUTUBE_VIDEO_ID_PATTERN.test(videoId)) {
+      continue;
+    }
+    const item: VideoItem = { videoId, title: cleanText(title) || videoId };
+    if (typeof durationSeconds === 'number' && Number.isFinite(durationSeconds)) {
+      item.durationSeconds = Math.max(0, durationSeconds);
+    }
+    items.push(item);
+  }
+
+  if (!items.length) {
+    throw new Error('This shared playlist contains no songs.');
+  }
+
+  return { name: cleanText(data.name), items };
+}
+
 function extractYtInitialData(htmlText: string): Record<string, unknown> | null {
   const patterns = [
     /var\s+ytInitialData\s*=\s*(\{.*?\});\s*<\/script>/s,
