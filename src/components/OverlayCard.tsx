@@ -1,18 +1,21 @@
 import { Button, Card, Code, Group, Stack, Switch, Text } from '@mantine/core';
 import { useState } from 'react';
 import copyTextToClipboard from '../utils/util';
+import type { OverlayOptions } from './hooks/useOverlay';
 
 type OverlayCardProps = {
   overlayPath: string;
-  showThumbnail: boolean;
-  onShowThumbnailChange: (show: boolean) => void;
+  options: OverlayOptions;
+  onOptionsChange: (options: OverlayOptions) => void;
 };
 
-export function OverlayCard({
-  overlayPath,
-  showThumbnail,
-  onShowThumbnailChange
-}: OverlayCardProps) {
+const SWITCHES: Array<{ option: keyof OverlayOptions; label: string }> = [
+  { option: 'thumbnail', label: 'Show the thumbnail' },
+  { option: 'artist', label: 'Show the artist' },
+  { option: 'requester', label: 'Show who requested the song' }
+];
+
+export function OverlayCard({ overlayPath, options, onOptionsChange }: OverlayCardProps) {
   const [copied, setCopied] = useState(false);
 
   return (
@@ -37,11 +40,19 @@ export function OverlayCard({
             {copied ? 'Copied' : 'Copy path'}
           </Button>
         </Group>
-        <Switch
-          label="Show the video thumbnail"
-          checked={showThumbnail}
-          onChange={(event) => onShowThumbnailChange(event.currentTarget.checked)}
-        />
+        {SWITCHES.map(({ option, label }) => (
+          <Switch
+            key={option}
+            label={label}
+            checked={options[option]}
+            onChange={(event) =>
+              onOptionsChange({ ...options, [option]: event.currentTarget.checked })
+            }
+          />
+        ))}
+        <Text size="xs" c="dimmed">
+          The title is always shown. If it already names the artist, the artist is not repeated.
+        </Text>
       </Stack>
     </Card>
   );

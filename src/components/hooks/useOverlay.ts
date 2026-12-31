@@ -4,14 +4,23 @@ import { fetchChannelName, pickArtist } from '../../utils/artist';
 import { parseRequestTitle } from '../../utils/queue';
 import { isTauriRuntime, safeInvoke } from '../../utils/tauri';
 
-const HIDE_THUMBNAIL_STORAGE_KEY = 'ytpl_overlay_hide_thumbnail';
+const STORAGE_KEY = 'ytpl_overlay_options';
+
+export type OverlayOptions = { thumbnail: boolean; artist: boolean; requester: boolean };
+
+function loadOptions(): OverlayOptions {
+  const defaults = { thumbnail: true, artist: true, requester: true };
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') };
+  } catch {
+    return defaults;
+  }
+}
 
 /** Keeps the OBS overlay page up to date. Desktop only. */
 export function useOverlay() {
   const [overlayPath, setOverlayPath] = useState('');
-  const [showOverlayThumbnail, setShowThumbnail] = useState(
-    () => localStorage.getItem(HIDE_THUMBNAIL_STORAGE_KEY) !== 'true'
-  );
+  const [overlayOptions, setOptions] = useState(loadOptions);
   const videoId = usePlaylistStore((state) => state.nowPlaying.videoId);
   // The title of a request may arrive after the song has started.
   const queuedTitle = usePlaylistStore((state) => {
@@ -29,13 +38,22 @@ export function useOverlay() {
     let outdated = false;
     void (async () => {
       const parsed = parseRequestTitle({ title });
-      const artist = videoId ? pickArtist(parsed.title, await fetchChannelName(videoId)) : '';
+      const artist =
+        videoId && overlayOptions.artist
+          ? pickArtist(parsed.title, await fetchChannelName(videoId))
+          : '';
       if (outdated) {
         return;
       }
 
       const song = videoId
-        ? { videoId, ...parsed, artist, showThumbnail: showOverlayThumbnail }
+        ? {
+            videoId,
+            title: parsed.title,
+            artist,
+            requestedBy: overlayOptions.requester ? parsed.requestedBy : '',
+            showThumbnail: overlayOptions.thumbnail
+          }
         : null;
       try {
         setOverlayPath((await safeInvoke<string>('update_overlay', { song })) ?? '');
@@ -47,12 +65,12 @@ export function useOverlay() {
     return () => {
       outdated = true;
     };
-  }, [showOverlayThumbnail, title, videoId]);
+  }, [overlayOptions, title, videoId]);
 
-  const setShowOverlayThumbnail = (show: boolean) => {
-    localStorage.setItem(HIDE_THUMBNAIL_STORAGE_KEY, String(!show));
-    setShowThumbnail(show);
+  const setOverlayOptions = (options: OverlayOptions) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+    setOptions(options);
   };
 
-  return { overlayPath, showOverlayThumbnail, setShowOverlayThumbnail };
+  return { overlayPath, overlayOptions, setOverlayOptions };
 }

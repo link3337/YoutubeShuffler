@@ -13,7 +13,7 @@ import type { ImportedPlaylistSummary, MessageState, VideoItem } from '../types'
 import { useChatCommands } from './hooks/useChatCommands';
 import { useMediaControls } from './hooks/useMediaControls';
 import { useNowPlayingOutput } from './hooks/useNowPlayingOutput';
-import { useOverlay } from './hooks/useOverlay';
+import { useOverlay, type OverlayOptions } from './hooks/useOverlay';
 import { usePlaylistLibrary } from './hooks/usePlaylistLibrary';
 import { useQueuePlayer } from './hooks/useQueuePlayer';
 import { useTwitchRequests } from './hooks/useTwitchRequests';
@@ -63,8 +63,8 @@ export type PlaylistShufflerOutletContext = {
   connectTwitchChat: () => void;
   disconnectTwitchChat: () => void;
   overlayPath: string;
-  showOverlayThumbnail: boolean;
-  setShowOverlayThumbnail: (show: boolean) => void;
+  overlayOptions: OverlayOptions;
+  setOverlayOptions: (options: OverlayOptions) => void;
   nowPlayingFolder: string;
   nowPlayingFilePath: string;
   isWebNowPlayingMode: boolean;

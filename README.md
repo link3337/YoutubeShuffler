@@ -101,7 +101,7 @@ The same card has the request limits: waiting songs per viewer, time between req
 
 ## OBS overlay
 
-The desktop app keeps a now-playing page with the thumbnail, title, artist and requester. In OBS, add a **Browser** source, tick **Local file** and choose the file shown under **Settings** > **OBS overlay**.
+The desktop app keeps a now-playing page with the thumbnail, title, artist and requester. In OBS, add a **Browser** source, tick **Local file** and choose the file shown under **Settings** > **OBS overlay**. The same card has switches for everything but the title.
 
 ## Hosted Website + OBS text file output
 
