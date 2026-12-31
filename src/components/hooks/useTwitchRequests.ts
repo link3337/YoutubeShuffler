@@ -17,6 +17,29 @@ type UseTwitchRequestsArgs = {
   getCurrentSong: () => { title: string; videoId: string };
 };
 
+const MAX_RECONNECT_DELAY_MS = 30_000;
+
+function parseListLines(input: string): string[] {
+  return input
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+// Read from the store per request so edits apply without reconnecting.
+function isShadowbanned(username: string): boolean {
+  const requester = username.trim().toLowerCase();
+  return parseListLines(useTwitchStore.getState().shadowbannedUsers).some(
+    (user) => user.toLowerCase() === requester
+  );
+}
+
+function isBlacklisted(videoId: string): boolean {
+  return parseListLines(useTwitchStore.getState().blacklistedSongs).some(
+    (line) => (extractVideoIdFromLine(line) || line) === videoId
+  );
+}
+
 export function useTwitchRequests({
   updateMessage,
   setStatus,
@@ -26,44 +49,43 @@ export function useTwitchRequests({
   const twitchChannel = useTwitchStore((state) => state.twitchChannel);
   const twitchUsername = useTwitchStore((state) => state.twitchUsername);
   const twitchOauthToken = useTwitchStore((state) => state.twitchOauthToken);
-  const shadowbannedUsers = useTwitchStore((state) => state.shadowbannedUsers);
-  const blacklistedSongs = useTwitchStore((state) => state.blacklistedSongs);
   const twitchConnected = useTwitchStore((state) => state.twitchConnected);
   const requestCount = useTwitchStore((state) => state.requestCount);
 
   const setTwitchChannel = useTwitchStore((state) => state.setTwitchChannel);
   const setTwitchOauthToken = useTwitchStore((state) => state.setTwitchOauthToken);
-  const setShadowbannedUsers = useTwitchStore((state) => state.setShadowbannedUsers);
-  const setBlacklistedSongs = useTwitchStore((state) => state.setBlacklistedSongs);
   const setTwitchConnected = useTwitchStore((state) => state.setTwitchConnected);
+  const setTwitchReconnecting = useTwitchStore((state) => state.setTwitchReconnecting);
   const incrementRequestCount = useTwitchStore((state) => state.incrementRequestCount);
 
   const twitchSocketRef = useRef<WebSocket | null>(null);
 
-  const parseListLines = useCallback((input: string): string[] => {
-    return input
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-  }, []);
+  const reconnectTimerRef = useRef<number | undefined>(undefined);
 
+  // The socket outlives renders, so its handlers go through a ref to the latest callbacks.
+  const callbacksRef = useRef({ queueSongRequest, getCurrentSong });
   useEffect(() => {
-    return () => {
-      if (twitchSocketRef.current && twitchSocketRef.current.readyState <= WebSocket.OPEN) {
-        twitchSocketRef.current.close();
-      }
-    };
-  }, []);
+    callbacksRef.current = { queueSongRequest, getCurrentSong };
+  });
 
-  const disconnectTwitchChat = useCallback(() => {
+  const closeConnection = useCallback(() => {
+    window.clearTimeout(reconnectTimerRef.current);
     const socket = twitchSocketRef.current;
+    // Cleared before closing: handlers of a socket that is no longer current do nothing.
+    twitchSocketRef.current = null;
     if (socket && socket.readyState <= WebSocket.OPEN) {
       socket.close();
     }
-    twitchSocketRef.current = null;
     setTwitchConnected(false);
+    setTwitchReconnecting(false);
+  }, [setTwitchConnected, setTwitchReconnecting]);
+
+  useEffect(() => closeConnection, [closeConnection]);
+
+  const disconnectTwitchChat = useCallback(() => {
+    closeConnection();
     updateMessage('Disconnected from Twitch chat.', true);
-  }, [updateMessage]);
+  }, [closeConnection, updateMessage]);
 
   const sendMessageToTwitchChannel = useCallback(
     async (channelName: string, text: string) => {
@@ -215,170 +237,186 @@ export function useTwitchRequests({
         ? normalizedToken
         : `oauth:${normalizedToken}`
       : '';
-    const shadowbannedUsersSet = new Set(
-      parseListLines(shadowbannedUsers).map((user) => user.toLowerCase())
-    );
-    const blacklistedVideoIds = new Set(
-      parseListLines(blacklistedSongs)
-        .map((line) => extractVideoIdFromLine(line) || line)
-        .map((value) => value.trim())
-        .filter(Boolean)
-    );
-
     const hasOauth = Boolean(oauthTokenForIrc);
     const anonymousNick = `bingoman${Math.floor(100000 + Math.random() * 900000)}`;
     const nick = cleanedUsername || anonymousNick;
     const pass = hasOauth ? oauthTokenForIrc : 'e';
 
-    if (twitchSocketRef.current && twitchSocketRef.current.readyState <= WebSocket.OPEN) {
-      disconnectTwitchChat();
-    }
+    closeConnection();
+    let failedAttempts = 0;
 
-    const socket = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
-    twitchSocketRef.current = socket;
+    const openSocket = () => {
+      let loginRejected = false;
+      const socket = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+      twitchSocketRef.current = socket;
 
-    socket.onopen = () => {
-      socket.send('CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership');
-      socket.send(`PASS ${pass}`);
-      socket.send(`NICK ${nick}`);
-      socket.send(`JOIN #${channel}`);
-      setTwitchConnected(true);
-      setStatus(`Connected to Twitch chat: #${channel}`);
-      updateMessage(
-        hasOauth
-          ? `Listening for !sr and !currentsong in #${channel}`
-          : `Listening for !sr in #${channel} (anonymous mode: replies disabled)`,
-        true
-      );
-    };
+      socket.onopen = () => {
+        socket.send('CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership');
+        socket.send(`PASS ${pass}`);
+        socket.send(`NICK ${nick}`);
+        socket.send(`JOIN #${channel}`);
+        setTwitchConnected(true);
+        setTwitchReconnecting(false);
+        setStatus(`Connected to Twitch chat: #${channel}`);
+        updateMessage(
+          hasOauth
+            ? `Listening for !sr and !currentsong in #${channel}`
+            : `Listening for !sr in #${channel} (anonymous mode: replies disabled)`,
+          true
+        );
+      };
 
-    socket.onmessage = (event) => {
-      const raw = String(event.data || '');
-      const lines = raw.split(/\r?\n/).filter(Boolean);
-      for (const line of lines) {
-        if (line.startsWith('PING')) {
-          socket.send(`PONG ${line.slice(5)}`);
-          continue;
+      socket.onmessage = (event) => {
+        if (twitchSocketRef.current !== socket) {
+          return;
         }
 
-        if (line.includes(' NOTICE ')) {
-          const notice = line.split(' :')[1] || line;
-          updateMessage(`Twitch notice: ${notice}`);
-          continue;
-        }
-
-        const chatMessage = extractChatMessageFromIrcLine(line);
-        if (!chatMessage) {
-          continue;
-        }
-
-        const trimmedText = chatMessage.text.trim();
-
-        if (/^!currentsong\b/i.test(trimmedText)) {
-          const currentSong = getCurrentSong();
-          const title = currentSong.title || '(nothing)';
-          const videoId = currentSong.videoId;
-          const response = videoId
-            ? `Now playing: ${title} https://youtu.be/${videoId}`
-            : `Now playing: ${title}`;
-          void sendMessageToTwitchChannel(channel, response);
-          continue;
-        }
-
-        const isSongRequestCommand = /^!(?:sr|songrequest)\b/i.test(trimmedText);
-        if (isSongRequestCommand) {
-          const hasRequestArgument = /^!(?:sr|songrequest)\s+.+/i.test(trimmedText);
-          if (!hasRequestArgument && hasOauth) {
-            void sendMessageToTwitchChannel(
-              channel,
-              `@${chatMessage.username} usage: !sr <youtube url or id>`
-            );
+        const raw = String(event.data || '');
+        const lines = raw.split(/\r?\n/).filter(Boolean);
+        for (const line of lines) {
+          if (line.startsWith('PING')) {
+            socket.send(`PONG ${line.slice(5)}`);
+            continue;
           }
-        }
 
-        const requestedVideoId = extractRequestedVideoId(chatMessage.text);
-        if (!requestedVideoId) {
-          if (isSongRequestCommand && hasOauth) {
-            void sendMessageToTwitchChannel(
-              channel,
-              `@${chatMessage.username} could not parse that YouTube URL/ID.`
-            );
+          if (/^:tmi\.twitch\.tv 001 /.test(line)) {
+            failedAttempts = 0;
+            continue;
           }
-          continue;
-        }
 
-        const requester = (chatMessage.username || '').trim().toLowerCase();
-        if (requester && shadowbannedUsersSet.has(requester)) {
-          continue;
-        }
+          // Twitch only addresses a notice to "*" when it refuses the login.
+          if (/^:tmi\.twitch\.tv NOTICE \* /.test(line)) {
+            loginRejected = true;
+          }
 
-        if (blacklistedVideoIds.has(requestedVideoId)) {
-          updateMessage(
-            `Blocked blacklisted song request (${requestedVideoId}) from ${chatMessage.username}.`
+          if (line.includes(' NOTICE ')) {
+            const notice = line.split(' :')[1] || line;
+            updateMessage(`Twitch notice: ${notice}`);
+            continue;
+          }
+
+          const chatMessage = extractChatMessageFromIrcLine(line);
+          if (!chatMessage) {
+            continue;
+          }
+
+          const trimmedText = chatMessage.text.trim();
+
+          if (/^!currentsong\b/i.test(trimmedText)) {
+            const currentSong = callbacksRef.current.getCurrentSong();
+            const title = currentSong.title || '(nothing)';
+            const videoId = currentSong.videoId;
+            const response = videoId
+              ? `Now playing: ${title} https://youtu.be/${videoId}`
+              : `Now playing: ${title}`;
+            void sendMessageToTwitchChannel(channel, response);
+            continue;
+          }
+
+          const isSongRequestCommand = /^!(?:sr|songrequest)\b/i.test(trimmedText);
+          if (isSongRequestCommand) {
+            const hasRequestArgument = /^!(?:sr|songrequest)\s+.+/i.test(trimmedText);
+            if (!hasRequestArgument && hasOauth) {
+              void sendMessageToTwitchChannel(
+                channel,
+                `@${chatMessage.username} usage: !sr <youtube url or id>`
+              );
+            }
+          }
+
+          const requestedVideoId = extractRequestedVideoId(chatMessage.text);
+          if (!requestedVideoId) {
+            if (isSongRequestCommand && hasOauth) {
+              void sendMessageToTwitchChannel(
+                channel,
+                `@${chatMessage.username} could not parse that YouTube URL/ID.`
+              );
+            }
+            continue;
+          }
+
+          if (isShadowbanned(chatMessage.username)) {
+            continue;
+          }
+
+          if (isBlacklisted(requestedVideoId)) {
+            updateMessage(
+              `Blocked blacklisted song request (${requestedVideoId}) from ${chatMessage.username}.`
+            );
+            if (hasOauth) {
+              void sendMessageToTwitchChannel(
+                channel,
+                `@${chatMessage.username} that song is blacklisted and cannot be requested.`
+              );
+            }
+            continue;
+          }
+
+          const result = callbacksRef.current.queueSongRequest(
+            requestedVideoId,
+            chatMessage.username
           );
-          if (hasOauth) {
-            void sendMessageToTwitchChannel(
-              channel,
-              `@${chatMessage.username} that song is blacklisted and cannot be requested.`
-            );
+          if (result.accepted) {
+            incrementRequestCount();
+            if (hasOauth) {
+              void sendMessageToTwitchChannel(
+                channel,
+                `@${chatMessage.username} song request successfully added.`
+              );
+            }
+          } else if (hasOauth) {
+            const reason = result.reason || 'request could not be added.';
+            void sendMessageToTwitchChannel(channel, `@${chatMessage.username} ${reason}`);
           }
-          continue;
+        }
+      };
+
+      // An error is always followed by a close event.
+      socket.onclose = () => {
+        if (twitchSocketRef.current !== socket) {
+          return;
         }
 
-        const result = queueSongRequest(requestedVideoId, chatMessage.username);
-        if (result.accepted) {
-          incrementRequestCount();
-          if (hasOauth) {
-            void sendMessageToTwitchChannel(
-              channel,
-              `@${chatMessage.username} song request successfully added.`
-            );
-          }
-        } else if (hasOauth) {
-          const reason = result.reason || 'request could not be added.';
-          void sendMessageToTwitchChannel(channel, `@${chatMessage.username} ${reason}`);
-        }
-      }
-    };
-
-    socket.onerror = () => {
-      setTwitchConnected(false);
-      updateMessage('Twitch chat connection error. Verify channel/login/token and retry.');
-    };
-
-    socket.onclose = () => {
-      setTwitchConnected(false);
-      if (twitchSocketRef.current === socket) {
         twitchSocketRef.current = null;
-      }
+        setTwitchConnected(false);
+
+        if (loginRejected) {
+          setTwitchReconnecting(false);
+          setStatus('Disconnected from Twitch chat.');
+          updateMessage('Twitch rejected the login. Check the OAuth token and connect again.');
+          return;
+        }
+
+        const delayMs = Math.min(1000 * 2 ** failedAttempts, MAX_RECONNECT_DELAY_MS);
+        failedAttempts += 1;
+        setTwitchReconnecting(true);
+        setStatus(`Reconnecting to Twitch chat: #${channel}`);
+        updateMessage(`Twitch chat connection lost. Reconnecting in ${delayMs / 1000}s.`);
+        reconnectTimerRef.current = window.setTimeout(openSocket, delayMs);
+      };
     };
+
+    openSocket();
   }, [
     twitchChannel,
     twitchUsername,
     twitchOauthToken,
-    shadowbannedUsers,
-    blacklistedSongs,
-    parseListLines,
-    disconnectTwitchChat,
+    closeConnection,
     setStatus,
     updateMessage,
     sendMessageToTwitchChannel,
-    getCurrentSong,
-    queueSongRequest,
+    setTwitchConnected,
+    setTwitchReconnecting,
     incrementRequestCount
   ]);
 
   return {
     twitchChannel,
     twitchOauthToken,
-    shadowbannedUsers,
-    blacklistedSongs,
     twitchConnected,
     requestCount,
     setTwitchChannel,
     setTwitchOauthToken,
-    setShadowbannedUsers,
-    setBlacklistedSongs,
     connectTwitchChat,
     disconnectTwitchChat
   };

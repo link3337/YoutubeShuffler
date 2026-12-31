@@ -1402,6 +1402,7 @@ export default function PlaylistShufflerApp({
           ];
           queueRef.current = nextQueue;
           setQueue(nextQueue);
+          saveQueueSession(nextQueue, currentIndexRef.current);
           updateMessage(
             `Added ${items.length} song(s) ${playNext ? 'as up next' : 'to the end of the queue'}.`,
             true
@@ -1411,7 +1412,7 @@ export default function PlaylistShufflerApp({
         }
       })();
     },
-    [manualInput, resolveSongItems, setQueueAndPlay, updateMessage]
+    [manualInput, resolveSongItems, saveQueueSession, setQueueAndPlay, updateMessage]
   );
 
   const handleLoadManual = useCallback(() => {

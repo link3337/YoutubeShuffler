@@ -3,11 +3,13 @@ use std::path::PathBuf;
 use tauri::Emitter;
 use tauri_plugin_global_shortcut::{Code, Shortcut, ShortcutState};
 
-/// Older builds installed a service worker that keeps serving the assets of the
-/// version that installed it, and WebView2 never updates it. This runs before the
-/// page's own scripts, so it also works when the page itself is an outdated copy.
+/// Older builds installed a service worker that serves the assets of the version
+/// that installed it, and relying on it to update itself left it in place on some
+/// profiles. This runs before the page's own scripts, so it also works when the
+/// page itself is an outdated copy.
 const REMOVE_SERVICE_WORKERS: &str = r#"
-navigator.serviceWorker?.getRegistrations().then(async (registrations) => {
+// WebView2 also runs this in subframes; leave the YouTube player alone.
+if (window === window.top) navigator.serviceWorker?.getRegistrations().then(async (registrations) => {
   if (registrations.length === 0) return;
   const wasControlled = navigator.serviceWorker.controller !== null;
   await Promise.all(registrations.map((registration) => registration.unregister()));

@@ -11,6 +11,7 @@ type TwitchStoreState = {
   blacklistedSongs: string;
   maxRequestsPerUser: number;
   twitchConnected: boolean;
+  twitchReconnecting: boolean;
   requestCount: number;
   setTwitchChannel: (value: string) => void;
   setTwitchUsername: (value: string) => void;
@@ -19,6 +20,7 @@ type TwitchStoreState = {
   setBlacklistedSongs: (value: string) => void;
   setMaxRequestsPerUser: (value: number) => void;
   setTwitchConnected: (value: boolean) => void;
+  setTwitchReconnecting: (value: boolean) => void;
   incrementRequestCount: () => void;
   resetRequestCount: () => void;
 };
@@ -33,6 +35,7 @@ export const useTwitchStore = create<TwitchStoreState>()(
       blacklistedSongs: '',
       maxRequestsPerUser: 10,
       twitchConnected: false,
+      twitchReconnecting: false,
       requestCount: 0,
       setTwitchChannel: (value) => set({ twitchChannel: value }),
       setTwitchUsername: (value) => set({ twitchUsername: value }),
@@ -46,6 +49,7 @@ export const useTwitchStore = create<TwitchStoreState>()(
             : 10
         }),
       setTwitchConnected: (value) => set({ twitchConnected: value }),
+      setTwitchReconnecting: (value) => set({ twitchReconnecting: value }),
       incrementRequestCount: () =>
         set((state) => ({
           requestCount: state.requestCount + 1

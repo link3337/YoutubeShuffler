@@ -25,6 +25,8 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
   const blacklistedSongs = useTwitchStore((state) => state.blacklistedSongs);
   const maxRequestsPerUser = useTwitchStore((state) => state.maxRequestsPerUser);
   const connected = useTwitchStore((state) => state.twitchConnected);
+  const reconnecting = useTwitchStore((state) => state.twitchReconnecting);
+  const active = connected || reconnecting;
   const requestCount = useTwitchStore((state) => state.requestCount);
 
   const onChannelChange = useTwitchStore((state) => state.setTwitchChannel);
@@ -48,8 +50,8 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
             Twitch song requests
           </Text>
           <Group gap="xs">
-            <Badge color={connected ? 'green' : 'gray'} variant="light">
-              {connected ? 'Connected' : 'Disconnected'}
+            <Badge color={connected ? 'green' : reconnecting ? 'yellow' : 'gray'} variant="light">
+              {connected ? 'Connected' : reconnecting ? 'Reconnecting' : 'Disconnected'}
             </Badge>
             <Badge variant="light">{requestCount} added</Badge>
           </Group>
@@ -66,7 +68,7 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
           onChange={(event) => onChannelChange(event.currentTarget.value)}
           description="Accepted: channel name or Twitch channel URL."
           error={channelValidationError}
-          disabled={connected}
+          disabled={active}
         />
 
         <PasswordInput
@@ -74,7 +76,7 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
           placeholder="oauth:xxxxxxxxxxxxxxxx"
           value={oauthToken}
           onChange={(event) => onOauthTokenChange(event.currentTarget.value)}
-          disabled={connected}
+          disabled={active}
         />
 
         <Textarea
@@ -112,10 +114,10 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
         />
 
         <Group gap="xs" wrap="wrap">
-          <Button onClick={onConnect} disabled={connected}>
+          <Button onClick={onConnect} disabled={active}>
             Connect chat
           </Button>
-          <Button variant="default" onClick={onDisconnect} disabled={!connected}>
+          <Button variant="default" onClick={onDisconnect} disabled={!active}>
             Disconnect
           </Button>
         </Group>
