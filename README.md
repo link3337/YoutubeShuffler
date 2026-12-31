@@ -10,6 +10,10 @@ The app ships with a fixed yt-dlp version, which `npm run tauri` downloads and v
 
 The hosted website cannot run yt-dlp, so use a JSON export there, as described below.
 
+## Refresh a saved playlist
+
+In the desktop app, click **Refresh** on a saved playlist to add the songs that are new on YouTube. Playlists saved by older versions ask for their link once. Nothing is removed from the saved playlist.
+
 ## Share a playlist
 
 Click **Export** on a saved playlist and send the file. Others load it with **Import playlist .json**, in the desktop app or on the website. Files from **Export queue JSON** work too.
@@ -75,6 +79,29 @@ or
 ```
 !songrequest dQw4w9WgXcQ
 ```
+
+In the desktop app, viewers can also request by name, such as `!sr yoasobi idol`. This searches the official releases on YouTube Music.
+
+### Chat commands and permissions
+
+Under **Settings** > **Chat commands**, choose who can use each command: everyone, followers, subscribers, VIPs, moderators, only the streamer, or nobody.
+
+| Command | What it does | Default |
+| --- | --- | --- |
+| `!sr`, `!songrequest` | Request a song | Everyone |
+| `!wrongsong` | Take back your own last request | Everyone |
+| `!currentsong` | Show the current song | Everyone |
+| `!queue` | Show the next songs | Everyone |
+| `!voteskip` | Skip once enough viewers have voted | Off |
+| `!skip` | Skip right away | Moderators |
+
+The same card has the request limits: waiting songs per viewer, time between requests and, in the desktop app, song length.
+
+**Followers and up** needs a token of the streamer or a moderator with the extra scope `moderator:read:followers`.
+
+## OBS overlay
+
+The desktop app keeps a now-playing page with the thumbnail, title, artist and requester. In OBS, add a **Browser** source, tick **Local file** and choose the file shown under **Settings** > **OBS overlay**.
 
 ## Hosted Website + OBS text file output
 

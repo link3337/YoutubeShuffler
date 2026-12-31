@@ -11,12 +11,29 @@ export function formatRequestTitle(requestedBy: string, title: string): string {
   return `[Request by ${requestedBy}] ${title}`;
 }
 
+export function parseRequestTitle(item: VideoItem): { requestedBy: string; title: string } {
+  const title = (item.title || item.videoId || '').trim();
+  const match = REQUEST_TITLE_PATTERN.exec(title);
+  return { requestedBy: match?.[1] ?? '', title: match ? title.slice(match[0].length) : title };
+}
+
 function toRequesterKey(requestedBy: string): string {
   return requestedBy.trim().toLowerCase();
 }
 
 export function collectVideoIds(items: VideoItem[]): Set<string> {
   return new Set(items.map((item) => item.videoId).filter((id): id is string => Boolean(id)));
+}
+
+export function findNewItems(
+  saved: VideoItem[],
+  syncedVideoIds: string[],
+  fetched: VideoItem[]
+): VideoItem[] {
+  const known = new Set([...collectVideoIds(saved), ...syncedVideoIds]);
+  return uniqueBy(fetched, (item) => item.videoId).filter(
+    (item) => item.videoId && !known.has(item.videoId)
+  );
 }
 
 /** Drops unavailable videos and duplicates. */
@@ -96,6 +113,29 @@ export function renameRequest(
     : queue;
 }
 
+/** Moves one song so that it ends up at `to`. The current song stays current. */
+export function moveInQueue(
+  queue: VideoItem[],
+  currentIndex: number,
+  from: number,
+  to: number
+): { queue: VideoItem[]; currentIndex: number } {
+  const nextQueue = insertAt(
+    queue.filter((_, index) => index !== from),
+    to,
+    [queue[from]]
+  );
+
+  if (from === currentIndex) {
+    return { queue: nextQueue, currentIndex: to };
+  }
+  const withoutMoved = from < currentIndex ? currentIndex - 1 : currentIndex;
+  return {
+    queue: nextQueue,
+    currentIndex: to <= withoutMoved ? withoutMoved + 1 : withoutMoved
+  };
+}
+
 /** When the current song is removed, the one that takes its place becomes current. */
 export function removeFromQueue(
   queue: VideoItem[],
@@ -137,6 +177,17 @@ export class PendingRequests {
 
     this.settledVideoIds.add(item.videoId);
     this.counts.set(toRequesterKey(requestedBy), Math.max(0, this.count(requestedBy) - 1));
+  }
+
+  /** Finds the last song this chatter requested that has not been played yet, or -1. */
+  findLastWaiting(queue: VideoItem[], currentIndex: number, requestedBy: string): number {
+    const key = toRequesterKey(requestedBy);
+    return queue.findLastIndex(
+      (item, index) =>
+        index !== currentIndex &&
+        toRequesterKey(parseRequestTitle(item).requestedBy) === key &&
+        !this.settledVideoIds.has(item.videoId ?? '')
+    );
   }
 
   /** Lets a song that has left the queue be requested again. */

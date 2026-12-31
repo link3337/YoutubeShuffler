@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractChatMessageFromIrcLine,
-  extractRequestedVideoId,
   normalizeTwitchChannelInput,
   parseTwitchAuthCallbackPayload
 } from '../twitch';
@@ -25,20 +24,26 @@ describe('twitch utils', () => {
 
   it('extractChatMessageFromIrcLine parses PRIVMSG lines', () => {
     const line =
-      '@badge-info=;badges=;display-name=Streamer;login=streamer :streamer!streamer@streamer.tmi.twitch.tv PRIVMSG #channel :Hello there';
+      '@badge-info=;badges=broadcaster/1,subscriber/12;display-name=Streamer;room-id=42;user-id=42 :streamer!streamer@streamer.tmi.twitch.tv PRIVMSG #channel :Hello there';
 
     expect(extractChatMessageFromIrcLine(line)).toEqual({
       username: 'Streamer',
+      userId: '42',
+      channelId: '42',
+      role: 'broadcaster',
       text: 'Hello there'
     });
   });
 
-  it('extractRequestedVideoId parses song request commands', () => {
-    expect(extractRequestedVideoId('!sr https://youtu.be/abcd1234')).toBe('abcd1234');
-    expect(extractRequestedVideoId('!songrequest https://www.youtube.com/watch?v=wxyz9876')).toBe(
-      'wxyz9876'
-    );
-    expect(extractRequestedVideoId('hello')).toBeNull();
+  it.each([
+    ['', 'everyone'],
+    ['badges=founder/0', 'subscriber'],
+    ['badges=vip/1,subscriber/3', 'vip'],
+    ['badges=moderator/1', 'moderator'],
+    ['badges=;mod=1', 'moderator']
+  ])('reads the role from "%s"', (tags, role) => {
+    const line = `@display-name=A;${tags} :a!a@a.tmi.twitch.tv PRIVMSG #channel :hi`;
+    expect(extractChatMessageFromIrcLine(line)?.role).toBe(role);
   });
 
   it('normalizeTwitchChannelInput accepts channel URLs', () => {

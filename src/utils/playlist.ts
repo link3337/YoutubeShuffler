@@ -249,6 +249,12 @@ export function parseYtDlpJson(text: string): VideoItem[] {
   return items;
 }
 
+/** Undefined for lists only their owner can open, such as "Watch later" (WL). */
+export function getYtDlpPlaylistId(text: string): string | undefined {
+  const { id } = JSON.parse(text) as { id?: unknown };
+  return (typeof id === 'string' && extractPlaylistId(id)) || undefined;
+}
+
 const MAX_SHARED_NAME_LENGTH = 200;
 
 /** Reads files written by this app's own exports. They may come from other people. */

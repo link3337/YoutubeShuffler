@@ -14,6 +14,8 @@ type PlayerQueueSectionProps = {
   currentIndex: number;
   onPlayIndex: (index: number) => void;
   onRemoveIndex: (index: number) => void;
+  onMoveIndex: (from: number, to: number) => void;
+  onPlayIndexNext: (index: number) => void;
   onRemoveAllRequests: () => void;
   savedPlaylistName?: string | null;
   savedPlaylistVideoIds?: ReadonlySet<string>;
@@ -33,6 +35,8 @@ export function PlayerQueueSection({
   currentIndex,
   onPlayIndex,
   onRemoveIndex,
+  onMoveIndex,
+  onPlayIndexNext,
   onRemoveAllRequests,
   savedPlaylistName,
   savedPlaylistVideoIds,
@@ -62,6 +66,8 @@ export function PlayerQueueSection({
         currentIndex={currentIndex}
         onPlayIndex={onPlayIndex}
         onRemoveIndex={onRemoveIndex}
+        onMoveIndex={onMoveIndex}
+        onPlayIndexNext={onPlayIndexNext}
         onRemoveAllRequests={onRemoveAllRequests}
         savedPlaylistName={savedPlaylistName}
         savedPlaylistVideoIds={savedPlaylistVideoIds}

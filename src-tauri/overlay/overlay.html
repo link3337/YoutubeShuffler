@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Now playing</title>
+<style>
+  body {
+    margin: 0;
+    padding: 12px;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: #fff;
+    overflow: hidden;
+  }
+  #card {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 12px 20px 12px 12px;
+    border-radius: 14px;
+    background: rgb(18 18 24 / 82%);
+    opacity: 0;
+    transform: translateY(12px);
+    transition:
+      opacity 0.4s,
+      transform 0.4s;
+  }
+  #card.visible {
+    opacity: 1;
+    transform: none;
+  }
+  #thumbnail {
+    height: 72px;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 8px;
+    flex: none;
+  }
+  #text {
+    min-width: 0;
+    padding-left: 8px;
+  }
+  #title {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  #details {
+    margin-top: 4px;
+    font-size: 16px;
+    opacity: 0.75;
+  }
+  [hidden] {
+    display: none !important;
+  }
+</style>
+<div id="card">
+  <img id="thumbnail" alt="" hidden />
+  <div id="text">
+    <div id="title"></div>
+    <div id="details" hidden></div>
+  </div>
+</div>
+<script>
+  // The app rewrites now-playing.js, which calls showSong(). OBS opens this page as a local
+  // file, where loading a script works and fetch() does not.
+  const byId = (id) => document.getElementById(id);
+  let shown = '';
+
+  function showSong(song) {
+    const next = JSON.stringify(song);
+    if (next === shown) return;
+    shown = next;
+
+    byId('card').classList.remove('visible');
+    if (!song) return;
+    setTimeout(() => {
+      if (next !== shown) return;
+      byId('title').textContent = song.title;
+      const requester = song.requestedBy && `Requested by ${song.requestedBy}`;
+      const details = [song.artist, requester].filter(Boolean).join(' · ');
+      byId('details').textContent = details;
+      byId('details').hidden = !details;
+      byId('thumbnail').hidden = !song.showThumbnail;
+      if (song.showThumbnail) {
+        byId('thumbnail').src = `https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`;
+      }
+      byId('card').classList.add('visible');
+    }, 400);
+  }
+
+  function refresh() {
+    const script = document.createElement('script');
+    script.src = `now-playing.js?${Date.now()}`;
+    script.onload = script.onerror = () => {
+      script.remove();
+      setTimeout(refresh, 1000);
+    };
+    document.body.append(script);
+  }
+  refresh();
+</script>

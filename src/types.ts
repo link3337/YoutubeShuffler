@@ -12,10 +12,14 @@ export type ImportedPlaylistSummary = {
   source: ImportedPlaylistSource;
   importedAt: string;
   itemCount: number;
+  /** The YouTube playlist it can be refreshed from. */
+  playlistId?: string;
 };
 
 export type ImportedPlaylistRecord = ImportedPlaylistSummary & {
   items: VideoItem[];
+  /** What was on YouTube last time, so songs removed here do not come back. */
+  syncedVideoIds?: string[];
 };
 
 export type MessageState = {

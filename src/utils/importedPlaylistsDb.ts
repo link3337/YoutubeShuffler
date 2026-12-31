@@ -4,6 +4,7 @@ import type {
   ImportedPlaylistSummary,
   VideoItem
 } from '../types';
+import { collectVideoIds, findNewItems } from './queue';
 import { isPrivateVideoTitle, sanitizeTitleForTextFile } from './playlist';
 
 const DB_NAME = 'ytpl_media_db';
@@ -16,6 +17,7 @@ type SaveImportedPlaylistArgs = {
   name: string;
   source: ImportedPlaylistSource;
   items: VideoItem[];
+  playlistId?: string;
 };
 
 function supportsIndexedDb(): boolean {
@@ -65,7 +67,8 @@ function toSummary(record: ImportedPlaylistRecord): ImportedPlaylistSummary {
     name: record.name,
     source: record.source,
     importedAt: record.importedAt,
-    itemCount: record.itemCount
+    itemCount: record.itemCount,
+    playlistId: record.playlistId
   };
 }
 
@@ -131,7 +134,11 @@ export async function saveImportedPlaylist(
     source: args.source,
     importedAt: new Date().toISOString(),
     itemCount: args.items.length,
-    items: args.items
+    items: args.items,
+    ...(args.playlistId && {
+      playlistId: args.playlistId,
+      syncedVideoIds: [...collectVideoIds(args.items)]
+    })
   };
 
   await requestToPromise(store.put(record));
@@ -176,6 +183,32 @@ export async function addItemsToImportedPlaylist(
   record.itemCount = record.items.length;
   await requestToPromise(store.put(record));
   return { summary: toSummary(record), added: fresh.length };
+}
+
+/** Adds what is new on YouTube. Songs removed there or here stay as they are. */
+export async function syncImportedPlaylist(
+  id: string,
+  playlistId: string,
+  fetched: VideoItem[]
+): Promise<VideoItem[]> {
+  const db = await getDb();
+  const store = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME);
+  const record = await requestToPromise(
+    store.get(id) as IDBRequest<ImportedPlaylistRecord | undefined>
+  );
+  if (!record) {
+    throw new Error('Saved playlist not found.');
+  }
+
+  // Another link means another playlist, so what was synced before says nothing about it.
+  const synced = record.playlistId === playlistId ? (record.syncedVideoIds ?? []) : [];
+  const fresh = findNewItems(record.items, synced, fetched);
+  record.items = [...record.items, ...fresh];
+  record.itemCount = record.items.length;
+  record.playlistId = playlistId;
+  record.syncedVideoIds = [...collectVideoIds(fetched)];
+  await requestToPromise(store.put(record));
+  return fresh;
 }
 
 export async function removeItemFromImportedPlaylist(

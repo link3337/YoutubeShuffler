@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { FaqModal } from '../FaqModal';
 import { NowPlayingOutputCard } from '../NowPlayingOutputCard';
+import { OverlayCard } from '../OverlayCard';
 import type { PlaylistShufflerOutletContext } from '../PlaylistShufflerApp';
+import { TwitchCommandsCard } from '../TwitchCommandsCard';
 import { TwitchRequestCard } from '../TwitchRequestCard';
 import SettingsHeader from '../layout/SettingsHeader';
 
@@ -15,6 +17,9 @@ export default function SettingsRoute() {
     onToggleTheme,
     connectTwitchChat,
     disconnectTwitchChat,
+    overlayPath,
+    showOverlayThumbnail,
+    setShowOverlayThumbnail,
     nowPlayingFolder,
     nowPlayingFilePath,
     isWebNowPlayingMode,
@@ -43,6 +48,8 @@ export default function SettingsRoute() {
 
         <TwitchRequestCard onConnect={connectTwitchChat} onDisconnect={disconnectTwitchChat} />
 
+        <TwitchCommandsCard />
+
         <NowPlayingOutputCard
           nowPlayingFolder={nowPlayingFolder}
           nowPlayingFilePath={nowPlayingFilePath}
@@ -55,6 +62,14 @@ export default function SettingsRoute() {
           onClearNowPlayingFolder={handleClearNowPlayingFolder}
           onReauthorizeWebNowPlayingFile={handleReauthorizeWebNowPlayingFile}
         />
+
+        {!isWebNowPlayingMode && (
+          <OverlayCard
+            overlayPath={overlayPath}
+            showThumbnail={showOverlayThumbnail}
+            onShowThumbnailChange={setShowOverlayThumbnail}
+          />
+        )}
 
         {isWebNowPlayingMode && (
           <Text size="xs" c="dimmed">

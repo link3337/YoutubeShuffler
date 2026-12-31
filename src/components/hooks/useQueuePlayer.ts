@@ -12,10 +12,13 @@ import {
   insertItems,
   insertRequest,
   isRequestItem,
+  moveInQueue,
+  parseRequestTitle,
   removeFromQueue,
   renameRequest,
   selectPlayableItems
 } from '../../utils/queue';
+import type { SongRequest } from './useChatCommands';
 import { useScreenWakeLock } from './useScreenWakeLock';
 
 type YTPlayerInstance = {
@@ -232,10 +235,18 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
   );
 
   const queueSongRequest = useCallback(
-    (videoId: string, requestedBy: string): { accepted: boolean; reason?: string } => {
+    (
+      { videoId, title, durationSeconds }: SongRequest,
+      requestedBy: string,
+      ignoreLimit: boolean
+    ): { accepted: boolean; reason?: string } => {
       const { maxRequestsPerUser } = useTwitchStore.getState();
       const pendingRequests = pendingRequestsRef.current;
-      if (maxRequestsPerUser > 0 && pendingRequests.count(requestedBy) >= maxRequestsPerUser) {
+      if (
+        !ignoreLimit &&
+        maxRequestsPerUser > 0 &&
+        pendingRequests.count(requestedBy) >= maxRequestsPerUser
+      ) {
         updateMessage(
           `Request ignored: ${requestedBy} reached the ${maxRequestsPerUser} song limit.`,
           true
@@ -257,16 +268,17 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
 
       const nextQueue = insertRequest(currentQueue, currentIndex, {
         videoId,
-        title: formatRequestTitle(requestedBy, videoId)
+        title: formatRequestTitle(requestedBy, title ?? videoId),
+        ...(durationSeconds && { durationSeconds })
       });
       setQueue(nextQueue);
       pendingRequests.add(requestedBy);
 
-      setStatus(`Added song request from ${requestedBy}: ${videoId} (up next)`);
-      updateMessage(`Song request queued as next song (${videoId}).`, true);
+      setStatus(`Added song request from ${requestedBy}: ${title ?? videoId} (up next)`);
+      updateMessage(`Song request queued as next song (${title ?? videoId}).`, true);
 
       void (async () => {
-        const resolvedTitle = await fetchYouTubeVideoTitle(videoId);
+        const resolvedTitle = title ? null : await fetchYouTubeVideoTitle(videoId);
         if (!resolvedTitle) {
           return;
         }
@@ -327,6 +339,31 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     ]
   );
 
+  const moveQueueItem = useCallback(
+    (from: number, to: number) => {
+      const { queue: currentQueue, currentIndex } = usePlaylistStore.getState();
+      if (from === to || !currentQueue[from] || !currentQueue[to]) {
+        return;
+      }
+
+      const next = moveInQueue(currentQueue, currentIndex, from, to);
+      setQueue(next.queue);
+      setCurrentIndex(next.currentIndex);
+      saveQueueSession(next.queue, next.currentIndex);
+    },
+    [saveQueueSession, setCurrentIndex, setQueue]
+  );
+
+  const playItemNext = useCallback(
+    (index: number) => {
+      const { currentIndex } = usePlaylistStore.getState();
+      if (index !== currentIndex) {
+        moveQueueItem(index, index < currentIndex ? currentIndex : currentIndex + 1);
+      }
+    },
+    [moveQueueItem]
+  );
+
   const removeQueueItem = useCallback(
     (index: number) => {
       if (!usePlaylistStore.getState().queue[index]) {
@@ -338,6 +375,27 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
         'Removed song from current queue.',
         'Removed current song and continued playback.'
       );
+    },
+    [removeIndices]
+  );
+
+  /** Returns the removed title, or null when this chatter has nothing waiting. */
+  const removeLastRequest = useCallback(
+    (requestedBy: string): string | null => {
+      const { queue: currentQueue, currentIndex } = usePlaylistStore.getState();
+      const index = pendingRequestsRef.current.findLastWaiting(
+        currentQueue,
+        currentIndex,
+        requestedBy
+      );
+      if (index < 0) {
+        return null;
+      }
+
+      const { title } = parseRequestTitle(currentQueue[index]);
+      const text = `${requestedBy} took back a request.`;
+      removeIndices(new Set([index]), text, text);
+      return title;
     },
     [removeIndices]
   );
@@ -492,6 +550,9 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     setQueueAndPlay,
     addToQueue,
     queueSongRequest,
+    removeLastRequest,
+    moveQueueItem,
+    playItemNext,
     removeQueueItem,
     removeAllRequestedSongs,
     clearQueue,

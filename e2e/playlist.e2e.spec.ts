@@ -200,3 +200,76 @@ test('desktop app moves the Twitch token out of localStorage', async ({ page }) 
   await expect(token).toHaveValue('oauth:new');
   expect(await localData()).not.toContain('oauth:');
 });
+
+test('saved playlists can be refreshed from YouTube and combined', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).online = ['aaaaaaaaaaa', 'bbbbbbbbbbb'];
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        transformCallback: () => 0,
+        invoke: async (command: string, { playlistId }: { playlistId?: string } = {}) =>
+          command === 'fetch_playlist'
+            ? JSON.stringify({
+                id: playlistId,
+                title: playlistId,
+                entries: (window as any).online.map((id: string) => ({ id, title: `Song ${id}` }))
+              })
+            : null
+      }
+    });
+  });
+  await page.goto('/home');
+  const importUrl = async (id: string) => {
+    await page
+      .getByPlaceholder(/playlist/i)
+      .first()
+      .fill(`https://www.youtube.com/playlist?list=${id}`);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('checkbox', { name: id })).toBeVisible();
+  };
+  await importUrl('PLfirst00000001');
+  const refresh = page.getByRole('button', { name: 'Refresh' });
+  await refresh.click();
+  await expect(page.getByText('Already up to date.').first()).toBeVisible();
+
+  await page.evaluate(() => (window as any).online.unshift('ccccccccccc'));
+  await refresh.click();
+  await expect(page.getByText('Added 1 new song: Song ccccccccccc').first()).toBeVisible();
+  await expect(page.getByText(/^3 items/)).toBeVisible();
+
+  await page.evaluate(() => ((window as any).online = ['aaaaaaaaaaa', 'ddddddddddd']));
+  await importUrl('PLsecond0000001');
+  await page.getByRole('checkbox', { name: 'PLfirst00000001' }).check();
+  await page.getByRole('checkbox', { name: 'PLsecond0000001' }).check();
+  await page.getByRole('button', { name: 'Combine 2 playlists + Shuffle' }).click();
+  await expect(page.locator('.queue-item')).toHaveCount(4);
+});
+
+test('a playlist saved without its link asks for it once', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        transformCallback: () => 0,
+        invoke: async (command: string) =>
+          command === 'fetch_playlist'
+            ? JSON.stringify({ entries: [{ id: 'nnnnnnnnnnn', title: 'New song' }] })
+            : null
+      }
+    });
+  });
+  await page.goto('/home');
+  await page.locator('input[type="file"][accept*=".json"]').setInputFiles({
+    name: 'old.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ entries: [{ id: 'ooooooooooo', title: 'Old song' }] }))
+  });
+  const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
+  await refresh.click();
+  await page
+    .getByPlaceholder('YouTube playlist URL', { exact: true })
+    .fill('https://www.youtube.com/playlist?list=PLold00000001');
+  await page.getByRole('button', { name: 'Link + Refresh' }).click();
+  await expect(page.getByText('Added 1 new song: New song').first()).toBeVisible();
+  await refresh.click();
+  await expect(page.getByText('Already up to date.').first()).toBeVisible();
+});

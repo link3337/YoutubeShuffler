@@ -1,7 +1,10 @@
-import { extractVideoIdFromLine } from './playlist';
+import type { ChatRole } from './chatCommands';
 
 export type TwitchChatMessage = {
   username: string;
+  userId: string;
+  channelId: string;
+  role: ChatRole;
   text: string;
 };
 
@@ -265,6 +268,20 @@ export async function validateTwitchToken(accessToken: string): Promise<{ login?
   return payload;
 }
 
+function getChatRole(tags: Record<string, string>): ChatRole {
+  const badges = new Set((tags.badges ?? '').split(',').map((badge) => badge.split('/')[0]));
+  if (badges.has('broadcaster')) {
+    return 'broadcaster';
+  }
+  if (tags.mod === '1' || badges.has('moderator') || badges.has('lead_moderator')) {
+    return 'moderator';
+  }
+  if (badges.has('vip')) {
+    return 'vip';
+  }
+  return badges.has('subscriber') || badges.has('founder') ? 'subscriber' : 'everyone';
+}
+
 export function extractChatMessageFromIrcLine(line: string): TwitchChatMessage | null {
   const parsed = parseIrcLine(line);
   if (!parsed || parsed.command !== 'PRIVMSG') {
@@ -278,20 +295,58 @@ export function extractChatMessageFromIrcLine(line: string): TwitchChatMessage |
 
   return {
     username,
+    userId: parsed.tags['user-id'] || username.toLowerCase(),
+    channelId: parsed.tags['room-id'] ?? '',
+    role: getChatRole(parsed.tags),
     text: parsed.trailing
   };
 }
 
-export function extractRequestedVideoId(message: string): string | null {
-  const normalized = message.trim();
-  if (!normalized) {
-    return null;
+const FOLLOWER_SCOPE = 'moderator:read:followers';
+const knownFollowers = new Set<string>();
+
+/** Throws when Twitch cannot tell. Without the scope it would silently report "no". */
+export async function isFollower(
+  oauthToken: string,
+  channelId: string,
+  userId: string
+): Promise<boolean> {
+  const key = `${channelId}/${userId}`;
+  if (knownFollowers.has(key)) {
+    return true;
   }
 
-  const requestMatch = normalized.match(/^!(?:sr|songrequest)\s+(.+)$/i);
-  if (!requestMatch?.[1]) {
-    return null;
+  const accessToken = oauthToken.trim().replace(/^oauth:/i, '');
+  if (!accessToken) {
+    throw new Error('an OAuth token is required.');
   }
 
-  return extractVideoIdFromLine(requestMatch[1]);
+  const validation = await fetch('https://id.twitch.tv/oauth2/validate', {
+    headers: { Authorization: `OAuth ${accessToken}` }
+  });
+  if (!validation.ok) {
+    throw new Error('the OAuth token is not valid.');
+  }
+  const { client_id: clientId = '', scopes } = (await validation.json()) as {
+    client_id?: string;
+    scopes?: string[] | null;
+  };
+  if (!scopes?.includes(FOLLOWER_SCOPE)) {
+    throw new Error(`the OAuth token is missing the ${FOLLOWER_SCOPE} scope.`);
+  }
+
+  const query = new URLSearchParams({ broadcaster_id: channelId, user_id: userId });
+  const response = await fetch(`https://api.twitch.tv/helix/channels/followers?${query}`, {
+    headers: { Authorization: `Bearer ${accessToken}`, 'Client-Id': clientId }
+  });
+  if (!response.ok) {
+    throw new Error(`Twitch returned HTTP ${response.status}.`);
+  }
+
+  const { data } = (await response.json()) as { data?: unknown[] };
+  if (!data?.length) {
+    return false;
+  }
+  knownFollowers.add(key);
+  return true;
 }

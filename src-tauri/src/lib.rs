@@ -1,10 +1,11 @@
 mod export;
+mod overlay;
 mod twitch_token;
 mod ytdlp;
 
 use std::fs;
 use std::path::PathBuf;
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, RunEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
 /// Older builds installed a service worker that serves the assets of the version
@@ -104,10 +105,19 @@ pub fn run() {
             write_now_playing,
             log_info,
             export::save_export,
+            overlay::update_overlay,
             ytdlp::fetch_playlist,
+            ytdlp::look_up_video,
+            ytdlp::search_song,
             twitch_token::load_twitch_token,
             twitch_token::save_twitch_token
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Otherwise OBS would keep showing the last song.
+            if let RunEvent::Exit = event {
+                let _ = overlay::write(app, None);
+            }
+        });
 }

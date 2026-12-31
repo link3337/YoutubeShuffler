@@ -41,3 +41,11 @@
     min-height: 240px;
   }
 }
+
+.queue-item[data-drop='before'] {
+  box-shadow: inset 0 2px 0 var(--mantine-primary-color-filled);
+}
+
+.queue-item[data-drop='after'] {
+  box-shadow: inset 0 -2px 0 var(--mantine-primary-color-filled);
+}

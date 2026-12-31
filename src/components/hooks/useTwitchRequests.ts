@@ -1,50 +1,23 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useTwitchStore } from '../../stores/twitchStore';
-import { extractVideoIdFromLine } from '../../utils/playlist';
 import {
   extractChatMessageFromIrcLine,
-  extractRequestedVideoId,
-  normalizeTwitchChannelInput
+  normalizeTwitchChannelInput,
+  type TwitchChatMessage
 } from '../../utils/twitch';
 
 type UseTwitchRequestsArgs = {
   updateMessage: (text: string, ok?: boolean) => void;
   setStatus: (text: string) => void;
-  queueSongRequest: (
-    videoId: string,
-    requestedBy: string
-  ) => { accepted: boolean; reason?: string };
-  getCurrentSong: () => { title: string; videoId: string };
+  onChatMessage: (message: TwitchChatMessage, reply: (text: string) => void) => Promise<void>;
 };
 
 const MAX_RECONNECT_DELAY_MS = 30_000;
 
-function parseListLines(input: string): string[] {
-  return input
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
-
-// Read from the store per request so edits apply without reconnecting.
-function isShadowbanned(username: string): boolean {
-  const requester = username.trim().toLowerCase();
-  return parseListLines(useTwitchStore.getState().shadowbannedUsers).some(
-    (user) => user.toLowerCase() === requester
-  );
-}
-
-function isBlacklisted(videoId: string): boolean {
-  return parseListLines(useTwitchStore.getState().blacklistedSongs).some(
-    (line) => (extractVideoIdFromLine(line) || line) === videoId
-  );
-}
-
 export function useTwitchRequests({
   updateMessage,
   setStatus,
-  queueSongRequest,
-  getCurrentSong
+  onChatMessage
 }: UseTwitchRequestsArgs) {
   const twitchChannel = useTwitchStore((state) => state.twitchChannel);
   const twitchUsername = useTwitchStore((state) => state.twitchUsername);
@@ -56,16 +29,15 @@ export function useTwitchRequests({
   const setTwitchOauthToken = useTwitchStore((state) => state.setTwitchOauthToken);
   const setTwitchConnected = useTwitchStore((state) => state.setTwitchConnected);
   const setTwitchReconnecting = useTwitchStore((state) => state.setTwitchReconnecting);
-  const incrementRequestCount = useTwitchStore((state) => state.incrementRequestCount);
 
   const twitchSocketRef = useRef<WebSocket | null>(null);
 
   const reconnectTimerRef = useRef<number | undefined>(undefined);
 
-  // The socket outlives renders, so its handlers go through a ref to the latest callbacks.
-  const callbacksRef = useRef({ queueSongRequest, getCurrentSong });
+  // The socket outlives renders, so its handlers go through a ref to the latest callback.
+  const onChatMessageRef = useRef(onChatMessage);
   useEffect(() => {
-    callbacksRef.current = { queueSongRequest, getCurrentSong };
+    onChatMessageRef.current = onChatMessage;
   });
 
   const closeConnection = useCallback(() => {
@@ -252,8 +224,8 @@ export function useTwitchRequests({
         setStatus(`Connected to Twitch chat: #${channel}`);
         updateMessage(
           hasOauth
-            ? `Listening for !sr and !currentsong in #${channel}`
-            : `Listening for !sr in #${channel} (anonymous mode: replies disabled)`,
+            ? `Listening for chat commands in #${channel}`
+            : `Listening for chat commands in #${channel} (anonymous mode: replies disabled)`,
           true
         );
       };
@@ -292,74 +264,11 @@ export function useTwitchRequests({
             continue;
           }
 
-          const trimmedText = chatMessage.text.trim();
-
-          if (/^!currentsong\b/i.test(trimmedText)) {
-            const currentSong = callbacksRef.current.getCurrentSong();
-            const title = currentSong.title || '(nothing)';
-            const videoId = currentSong.videoId;
-            const response = videoId
-              ? `Now playing: ${title} https://youtu.be/${videoId}`
-              : `Now playing: ${title}`;
-            void sendMessageToTwitchChannel(channel, response);
-            continue;
-          }
-
-          const isSongRequestCommand = /^!(?:sr|songrequest)\b/i.test(trimmedText);
-          if (isSongRequestCommand) {
-            const hasRequestArgument = /^!(?:sr|songrequest)\s+.+/i.test(trimmedText);
-            if (!hasRequestArgument && hasOauth) {
-              void sendMessageToTwitchChannel(
-                channel,
-                `@${chatMessage.username} usage: !sr <youtube url or id>`
-              );
-            }
-          }
-
-          const requestedVideoId = extractRequestedVideoId(chatMessage.text);
-          if (!requestedVideoId) {
-            if (isSongRequestCommand && hasOauth) {
-              void sendMessageToTwitchChannel(
-                channel,
-                `@${chatMessage.username} could not parse that YouTube URL/ID.`
-              );
-            }
-            continue;
-          }
-
-          if (isShadowbanned(chatMessage.username)) {
-            continue;
-          }
-
-          if (isBlacklisted(requestedVideoId)) {
-            updateMessage(
-              `Blocked blacklisted song request (${requestedVideoId}) from ${chatMessage.username}.`
-            );
+          void onChatMessageRef.current(chatMessage, (text) => {
             if (hasOauth) {
-              void sendMessageToTwitchChannel(
-                channel,
-                `@${chatMessage.username} that song is blacklisted and cannot be requested.`
-              );
+              void sendMessageToTwitchChannel(channel, `@${chatMessage.username} ${text}`);
             }
-            continue;
-          }
-
-          const result = callbacksRef.current.queueSongRequest(
-            requestedVideoId,
-            chatMessage.username
-          );
-          if (result.accepted) {
-            incrementRequestCount();
-            if (hasOauth) {
-              void sendMessageToTwitchChannel(
-                channel,
-                `@${chatMessage.username} song request successfully added.`
-              );
-            }
-          } else if (hasOauth) {
-            const reason = result.reason || 'request could not be added.';
-            void sendMessageToTwitchChannel(channel, `@${chatMessage.username} ${reason}`);
-          }
+          });
         }
       };
 
@@ -398,8 +307,7 @@ export function useTwitchRequests({
     updateMessage,
     sendMessageToTwitchChannel,
     setTwitchConnected,
-    setTwitchReconnecting,
-    incrementRequestCount
+    setTwitchReconnecting
   ]);
 
   return {

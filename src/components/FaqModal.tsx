@@ -47,7 +47,8 @@ export function FaqModal({ opened, onClose }: FaqModalProps) {
           <List.Item>Sign in with the Twitch account this app should use.</List.Item>
           <List.Item>
             Ensure these scopes are selected: <Code>chat:read</Code>, <Code>chat:edit</Code>,{' '}
-            <Code>user:read:chat</Code>, <Code>user:write:chat</Code>.
+            <Code>user:read:chat</Code>, <Code>user:write:chat</Code>. Commands for followers also
+            need <Code>moderator:read:followers</Code>.
           </List.Item>
           <List.Item>Approve authorization and copy the token.</List.Item>
           <List.Item>

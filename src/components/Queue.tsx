@@ -10,7 +10,7 @@ import {
   Text,
   TextInput
 } from '@mantine/core';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { VideoItem } from '../types';
 import { formatDuration, formatDurationClock } from '../utils/playlist';
 import { isRequestItem } from '../utils/queue';
@@ -23,6 +23,8 @@ type QueueProps = {
   currentIndex: number;
   onPlayIndex: (index: number) => void;
   onRemoveIndex: (index: number) => void;
+  onMoveIndex: (from: number, to: number) => void;
+  onPlayIndexNext: (index: number) => void;
   onRemoveAllRequests: () => void;
   savedPlaylistName?: string | null;
   savedPlaylistVideoIds?: ReadonlySet<string>;
@@ -36,6 +38,8 @@ export function Queue({
   currentIndex,
   onPlayIndex,
   onRemoveIndex,
+  onMoveIndex,
+  onPlayIndexNext,
   onRemoveAllRequests,
   savedPlaylistName,
   savedPlaylistVideoIds,
@@ -53,6 +57,15 @@ export function Queue({
     index: number | null;
     message?: string;
   }>({ visible: false, x: 0, y: 0, index: null });
+
+  // Set on the row itself: re-rendering a long queue on every drag event would be slow.
+  const draggedIndexRef = useRef<number | null>(null);
+  const markDropPosition = (event: DragEvent<HTMLElement>): 'before' | 'after' => {
+    const { top, height } = event.currentTarget.getBoundingClientRect();
+    const position = event.clientY < top + height / 2 ? 'before' : 'after';
+    event.currentTarget.dataset.drop = position;
+    return position;
+  };
 
   const filteredQueue = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -106,6 +119,8 @@ export function Queue({
     [queue]
   );
 
+  // Not on every index change: reordering the queue should not scroll it.
+  const currentVideoId = queue[currentIndex]?.videoId;
   useEffect(() => {
     if (currentIndex == null || currentIndex < 0) return;
     const selector = `[data-queue-index=\"${currentIndex}\"]`;
@@ -113,7 +128,7 @@ export function Queue({
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     }
-  }, [currentIndex]);
+  }, [currentVideoId]);
 
   useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {
@@ -200,6 +215,34 @@ export function Queue({
                     onPlayIndex(index);
                   }
                 }}
+                draggable
+                onDragStart={(event) => {
+                  draggedIndexRef.current = index;
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('text/plain', item.title || item.videoId || '');
+                }}
+                onDragOver={(event) => {
+                  if (draggedIndexRef.current !== null) {
+                    event.preventDefault();
+                    markDropPosition(event);
+                  }
+                }}
+                onDragLeave={(event) => {
+                  delete event.currentTarget.dataset.drop;
+                }}
+                onDrop={(event) => {
+                  const from = draggedIndexRef.current;
+                  if (from === null) {
+                    return;
+                  }
+                  event.preventDefault();
+                  const slot = markDropPosition(event) === 'before' ? index : index + 1;
+                  delete event.currentTarget.dataset.drop;
+                  onMoveIndex(from, slot > from ? slot - 1 : slot);
+                }}
+                onDragEnd={() => {
+                  draggedIndexRef.current = null;
+                }}
                 role="button"
                 tabIndex={0}
               >
@@ -254,6 +297,11 @@ export function Queue({
                 index: null,
                 message: ok ? 'Copied' : 'Failed'
               });
+            }}
+            onPlayNext={() => {
+              const idx = contextMenu.index;
+              setContextMenu({ visible: false, x: 0, y: 0, index: null });
+              if (idx != null) onPlayIndexNext(idx);
             }}
             onRemove={() => {
               const idx = contextMenu.index;

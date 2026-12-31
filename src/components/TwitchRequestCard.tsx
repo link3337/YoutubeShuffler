@@ -3,7 +3,6 @@ import {
   Button,
   Card,
   Group,
-  NumberInput,
   PasswordInput,
   Stack,
   Text,
@@ -11,6 +10,7 @@ import {
   Textarea
 } from '@mantine/core';
 import { saveTwitchToken, useTwitchStore } from '../stores/twitchStore';
+import { isTauriRuntime } from '../utils/tauri';
 import { normalizeTwitchChannelInput } from '../utils/twitch';
 
 type TwitchRequestCardProps = {
@@ -23,7 +23,6 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
   const oauthToken = useTwitchStore((state) => state.twitchOauthToken);
   const shadowbannedUsers = useTwitchStore((state) => state.shadowbannedUsers);
   const blacklistedSongs = useTwitchStore((state) => state.blacklistedSongs);
-  const maxRequestsPerUser = useTwitchStore((state) => state.maxRequestsPerUser);
   const connected = useTwitchStore((state) => state.twitchConnected);
   const reconnecting = useTwitchStore((state) => state.twitchReconnecting);
   const active = connected || reconnecting;
@@ -33,7 +32,6 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
   const onOauthTokenChange = useTwitchStore((state) => state.setTwitchOauthToken);
   const onShadowbannedUsersChange = useTwitchStore((state) => state.setShadowbannedUsers);
   const onBlacklistedSongsChange = useTwitchStore((state) => state.setBlacklistedSongs);
-  const onMaxRequestsPerUserChange = useTwitchStore((state) => state.setMaxRequestsPerUser);
 
   const trimmedChannel = channel.trim();
   const normalizedChannel = normalizeTwitchChannelInput(channel);
@@ -98,22 +96,6 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
           minRows={3}
         />
 
-        <NumberInput
-          label="Max requests per user"
-          value={maxRequestsPerUser}
-          min={0}
-          max={100}
-          step={1}
-          allowDecimal={false}
-          clampBehavior="strict"
-          onChange={(value) => {
-            if (typeof value === 'number' && Number.isFinite(value)) {
-              onMaxRequestsPerUserChange(value);
-            }
-          }}
-          description="0 = no limit. Otherwise limits pending requests per chatter (max 100)."
-        />
-
         <Group gap="xs" wrap="wrap">
           <Button onClick={onConnect} disabled={active}>
             Connect chat
@@ -124,7 +106,8 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
         </Group>
 
         <Text size="xs" c="dimmed">
-          Viewers can request with <b>!sr</b> or <b>!songrequest</b> followed by a YouTube URL/ID.
+          Viewers can request with <b>!sr</b> or <b>!songrequest</b> followed by a YouTube URL/ID
+          {isTauriRuntime() ? ' or a song name' : ''}.
         </Text>
       </Stack>
     </Card>

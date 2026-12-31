@@ -10,6 +10,7 @@ import {
   listImportedPlaylists,
   removeItemFromImportedPlaylist,
   renameImportedPlaylist,
+  syncImportedPlaylist,
   saveImportedPlaylist
 } from '../../utils/importedPlaylistsDb';
 import {
@@ -19,6 +20,7 @@ import {
   isPrivateVideoTitle,
   parsePlaylistHtml,
   parseSharedPlaylist,
+  getYtDlpPlaylistId,
   parseYtDlpJson,
   uniqueBy
 } from '../../utils/playlist';
@@ -120,7 +122,8 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
         const savedSummary = await saveImportedPlaylist({
           name: shared?.name || fallbackName,
           source: shared ? 'shared' : 'yt-dlp',
-          items
+          items,
+          playlistId: shared ? undefined : getYtDlpPlaylistId(text)
         });
         setQueueSourcePlaylist({
           id: savedSummary.id,
@@ -255,6 +258,61 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
       })();
     },
     [refreshImportedPlaylists, loadQueue, updateMessage]
+  );
+
+  const handleLoadImportedPlaylists = useCallback(
+    (ids: string[]) => {
+      void (async () => {
+        try {
+          const saved = (await Promise.all(ids.map(getImportedPlaylist))).filter(
+            (playlist) => playlist !== null
+          );
+          loadQueue(
+            saved.flatMap((playlist) => playlist.items),
+            `${saved.length} saved playlists`
+          );
+        } catch (error) {
+          updateMessage(`Could not load the saved playlists: ${String(error)}`);
+        }
+      })();
+    },
+    [loadQueue, updateMessage]
+  );
+
+  /** Playlists saved before the app remembered their source need a link once. */
+  const handleRefreshImportedPlaylist = useCallback(
+    async (id: string, url?: string): Promise<MessageState> => {
+      let result: MessageState;
+      try {
+        const playlistId = url
+          ? extractPlaylistId(url)
+          : (importedPlaylists.find((playlist) => playlist.id === id)?.playlistId ?? null);
+        if (!playlistId) {
+          throw new Error('Paste the link of this playlist on YouTube.');
+        }
+
+        const text = (await safeInvoke<string>('fetch_playlist', { playlistId })) ?? '';
+        const added = await syncImportedPlaylist(
+          id,
+          playlistId,
+          await restoreSavedTitles(parseYtDlpJson(text))
+        );
+        await refreshImportedPlaylists();
+        result = {
+          ok: true,
+          text: !added.length
+            ? 'Already up to date.'
+            : added.length === 1
+              ? `Added 1 new song: ${added[0].title}`
+              : `Added ${added.length} new songs.`
+        };
+      } catch (error) {
+        result = { ok: false, text: error instanceof Error ? error.message : String(error) };
+      }
+      updateMessage(result.text, result.ok);
+      return result;
+    },
+    [importedPlaylists, refreshImportedPlaylists, restoreSavedTitles, updateMessage]
   );
 
   const handleExportImportedPlaylist = useCallback(
@@ -498,6 +556,8 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
     handleLoadManual,
     handleAddManualToQueue,
     handleLoadImportedPlaylist,
+    handleLoadImportedPlaylists,
+    handleRefreshImportedPlaylist,
     handleDeleteImportedPlaylist,
     handleExportImportedPlaylist,
     handleRenameImportedPlaylist,

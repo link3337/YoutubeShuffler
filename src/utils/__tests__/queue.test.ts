@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { VideoItem } from '../../types';
 import {
+  findNewItems,
+  moveInQueue,
   PendingRequests,
   findAdjacentPlayableIndex,
   formatRequestTitle,
@@ -135,5 +137,47 @@ describe('PendingRequests', () => {
     pending.add('Viewer');
     pending.settle(songs('a')[0]);
     expect(pending.count('Viewer')).toBe(1);
+  });
+});
+
+describe('moveInQueue', () => {
+  const ids = (queue: Array<{ videoId?: string }>) => queue.map((item) => item.videoId).join('');
+  const queue = [...'abcd'].map((videoId) => ({ videoId }));
+
+  it.each([
+    [0, 3, 'bcda'],
+    [3, 0, 'dabc'],
+    [1, 2, 'acbd'],
+    [2, 1, 'acbd']
+  ])('moves %i to %i and keeps the current song', (from, to, expected) => {
+    for (let current = 0; current < queue.length; current += 1) {
+      const next = moveInQueue(queue, current, from, to);
+      expect(ids(next.queue)).toBe(expected);
+      expect(next.queue[next.currentIndex]).toBe(queue[current]);
+    }
+  });
+});
+
+describe('findNewItems', () => {
+  it('skips songs that are saved, or were removed since the last refresh', () => {
+    const items = (ids: string) => [...ids].map((videoId) => ({ videoId }));
+    expect(findNewItems(items('ac'), ['a', 'b'], items('abcdd'))).toEqual(items('d'));
+  });
+});
+
+describe('PendingRequests.findLastWaiting', () => {
+  it('finds the newest unplayed request of a chatter', () => {
+    const queue = [
+      { videoId: 'a', title: '[Request by Kim] A' },
+      { videoId: 'b', title: '[Request by Kim] B' },
+      { videoId: 'c', title: '[Request by Alex] C' },
+      { videoId: 'd', title: '[Request by Kim] D' }
+    ];
+    const pending = new PendingRequests();
+    expect(pending.findLastWaiting(queue, 0, 'kim')).toBe(3);
+    pending.settle(queue[3]);
+    expect(pending.findLastWaiting(queue, 0, 'kim')).toBe(1);
+    expect(pending.findLastWaiting(queue, 1, 'kim')).toBe(0);
+    expect(pending.findLastWaiting(queue, 0, 'someone')).toBe(-1);
   });
 });

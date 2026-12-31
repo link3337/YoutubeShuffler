@@ -5,6 +5,7 @@ type QueueContextMenuProps = {
   y: number;
   isDarkMode: boolean;
   onCopyLink: () => void;
+  onPlayNext: () => void;
   onRemove: () => void;
   onRemoveFromPlaylist?: () => void;
 };
@@ -14,6 +15,7 @@ export function QueueContextMenu({
   y,
   isDarkMode,
   onCopyLink,
+  onPlayNext,
   onRemove,
   onRemoveFromPlaylist
 }: QueueContextMenuProps) {
@@ -44,6 +46,9 @@ export function QueueContextMenu({
           role="menuitem"
         >
           Copy link
+        </Button>
+        <Button variant="subtle" onClick={onPlayNext} role="menuitem">
+          Play next
         </Button>
         <Button
           variant="subtle"

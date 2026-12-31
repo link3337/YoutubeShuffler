@@ -10,8 +10,10 @@ import {
   usePlaylistStore
 } from '../stores/playlistStore';
 import type { ImportedPlaylistSummary, MessageState, VideoItem } from '../types';
+import { useChatCommands } from './hooks/useChatCommands';
 import { useMediaControls } from './hooks/useMediaControls';
 import { useNowPlayingOutput } from './hooks/useNowPlayingOutput';
+import { useOverlay } from './hooks/useOverlay';
 import { usePlaylistLibrary } from './hooks/usePlaylistLibrary';
 import { useQueuePlayer } from './hooks/useQueuePlayer';
 import { useTwitchRequests } from './hooks/useTwitchRequests';
@@ -47,6 +49,8 @@ export type PlaylistShufflerOutletContext = {
   handleLoadImportedPlaylist: (id: string) => void;
   handleDeleteImportedPlaylist: (id: string) => void;
   handleExportImportedPlaylist: (id: string) => Promise<MessageState | null>;
+  handleLoadImportedPlaylists: (ids: string[]) => void;
+  handleRefreshImportedPlaylist: (id: string, url?: string) => Promise<MessageState>;
   handleRenameImportedPlaylist: (id: string, nextName: string) => void;
   handleAddSongToImportedPlaylist: (
     id: string,
@@ -58,6 +62,9 @@ export type PlaylistShufflerOutletContext = {
   onToggleTheme: (isDark: boolean) => void;
   connectTwitchChat: () => void;
   disconnectTwitchChat: () => void;
+  overlayPath: string;
+  showOverlayThumbnail: boolean;
+  setShowOverlayThumbnail: (show: boolean) => void;
   nowPlayingFolder: string;
   nowPlayingFilePath: string;
   isWebNowPlayingMode: boolean;
@@ -92,16 +99,17 @@ export default function PlaylistShufflerApp({
   const { writeNowPlaying, ...nowPlayingOutput } = useNowPlayingOutput();
   const player = useQueuePlayer(writeNowPlaying);
   const library = usePlaylistLibrary(player);
+  const overlay = useOverlay();
   const { queueSourcePlaylist, forgetQueueSource } = library;
   const { clearQueue } = player;
 
   useMediaControls({ nowPlaying, ...player });
 
+  const handleChatMessage = useChatCommands(player);
   const { connectTwitchChat, disconnectTwitchChat, twitchConnected } = useTwitchRequests({
     updateMessage,
     setStatus,
-    queueSongRequest: player.queueSongRequest,
-    getCurrentSong: () => usePlaylistStore.getState().nowPlaying
+    onChatMessage: handleChatMessage
   });
 
   const handleClear = useCallback(() => {
@@ -113,6 +121,7 @@ export default function PlaylistShufflerApp({
     ...player,
     ...library,
     ...nowPlayingOutput,
+    ...overlay,
     manualInput,
     setManualInput,
     queue,
@@ -141,6 +150,8 @@ export default function PlaylistShufflerApp({
           currentIndex={currentIndex}
           onPlayIndex={player.playIndex}
           onRemoveIndex={player.removeQueueItem}
+          onMoveIndex={player.moveQueueItem}
+          onPlayIndexNext={player.playItemNext}
           onRemoveAllRequests={player.removeAllRequestedSongs}
           savedPlaylistName={queueSourcePlaylist?.name ?? null}
           savedPlaylistVideoIds={queueSourcePlaylist?.videoIds}

@@ -157,3 +157,18 @@ test('desktop export reports where the file was saved', async ({ page }) => {
   const contents = await page.evaluate(() => JSON.parse((window as any).savedExport.contents));
   expect(contents).toMatchObject({ kind: 'ytpl-queue', items: [A, R] });
 });
+
+test('songs can be reordered while the current one keeps playing', async ({ page }) => {
+  // Scrolling during a drag would cancel it, so the whole queue has to fit.
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await openWith(page, [A, B, C, R], 1);
+  const row = (item: { videoId: string }) => page.locator(`.queue-item[title="${item.videoId}"]`);
+
+  await row(A).dragTo(row(R), { targetPosition: { x: 20, y: 2 } });
+  await expect.poll(() => session(page)).toEqual(['bcar', 0]);
+
+  await row(R).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Play next' }).click();
+  await expect.poll(() => session(page)).toEqual(['brca', 0]);
+  expect(await loaded(page)).toBe('b');
+});

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { DEFAULT_PERMISSIONS, type ChatCommand, type Permission } from '../utils/chatCommands';
 import { isTauriRuntime, safeInvoke } from '../utils/tauri';
 import { usePlaylistStore } from './playlistStore';
 
@@ -12,6 +13,13 @@ type TwitchStoreState = {
   shadowbannedUsers: string;
   blacklistedSongs: string;
   maxRequestsPerUser: number;
+  /** Only what the user changed; see resolvePermission. */
+  commandPermissions: Partial<Record<ChatCommand, Permission>>;
+  limitsExemptRole: Permission;
+  maxRequestMinutes: number;
+  requestCooldownSeconds: number;
+  requestsByName: boolean;
+  votesToSkip: number;
   twitchConnected: boolean;
   twitchReconnecting: boolean;
   requestCount: number;
@@ -21,6 +29,7 @@ type TwitchStoreState = {
   setShadowbannedUsers: (value: string) => void;
   setBlacklistedSongs: (value: string) => void;
   setMaxRequestsPerUser: (value: number) => void;
+  setCommandPermission: (command: ChatCommand, permission: Permission) => void;
   setTwitchConnected: (value: boolean) => void;
   setTwitchReconnecting: (value: boolean) => void;
   incrementRequestCount: () => void;
@@ -36,6 +45,12 @@ export const useTwitchStore = create<TwitchStoreState>()(
       shadowbannedUsers: '',
       blacklistedSongs: '',
       maxRequestsPerUser: 10,
+      commandPermissions: {},
+      limitsExemptRole: 'moderator',
+      maxRequestMinutes: 0,
+      requestCooldownSeconds: 0,
+      requestsByName: true,
+      votesToSkip: 5,
       twitchConnected: false,
       twitchReconnecting: false,
       requestCount: 0,
@@ -50,6 +65,10 @@ export const useTwitchStore = create<TwitchStoreState>()(
             ? Math.min(100, Math.max(0, Math.floor(value)))
             : 10
         }),
+      setCommandPermission: (command, permission) =>
+        set((state) => ({
+          commandPermissions: { ...state.commandPermissions, [command]: permission }
+        })),
       setTwitchConnected: (value) => set({ twitchConnected: value }),
       setTwitchReconnecting: (value) => set({ twitchReconnecting: value }),
       incrementRequestCount: () =>
@@ -68,11 +87,28 @@ export const useTwitchStore = create<TwitchStoreState>()(
         ...(isTauriRuntime() ? {} : { twitchOauthToken: state.twitchOauthToken }),
         shadowbannedUsers: state.shadowbannedUsers,
         blacklistedSongs: state.blacklistedSongs,
-        maxRequestsPerUser: state.maxRequestsPerUser
+        maxRequestsPerUser: state.maxRequestsPerUser,
+        commandPermissions: state.commandPermissions,
+        limitsExemptRole: state.limitsExemptRole,
+        maxRequestMinutes: state.maxRequestMinutes,
+        requestCooldownSeconds: state.requestCooldownSeconds,
+        requestsByName: state.requestsByName,
+        votesToSkip: state.votesToSkip
       })
     }
   )
 );
+
+export function resolvePermission(
+  permissions: Partial<Record<ChatCommand, Permission>>,
+  command: ChatCommand
+): Permission {
+  return permissions[command] ?? DEFAULT_PERMISSIONS[command];
+}
+
+export function getPermission(command: ChatCommand): Permission {
+  return resolvePermission(useTwitchStore.getState().commandPermissions, command);
+}
 
 const reportTokenError = (action: string, error: unknown) =>
   usePlaylistStore
