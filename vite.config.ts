@@ -11,9 +11,9 @@ export default defineConfig(async () => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      // Desktop assets ship with the executable. Retire any service worker
-      // installed by older builds so it cannot serve a previous app version.
-      selfDestroying: isTauriBuild,
+      // Desktop assets ship with the executable, so a service worker could only
+      // serve outdated ones. src-tauri/src/lib.rs removes those left by older builds.
+      disable: isTauriBuild,
       includeAssets: ['icon.ico', 'app-icon.png'],
       manifest: {
         name: 'Youtube Playlist Shuffler',

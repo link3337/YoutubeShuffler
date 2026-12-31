@@ -3,6 +3,20 @@ use std::path::PathBuf;
 use tauri::Emitter;
 use tauri_plugin_global_shortcut::{Code, Shortcut, ShortcutState};
 
+/// Older builds installed a service worker that keeps serving the assets of the
+/// version that installed it, and WebView2 never updates it. This runs before the
+/// page's own scripts, so it also works when the page itself is an outdated copy.
+const REMOVE_SERVICE_WORKERS: &str = r#"
+navigator.serviceWorker?.getRegistrations().then(async (registrations) => {
+  if (registrations.length === 0) return;
+  const wasControlled = navigator.serviceWorker.controller !== null;
+  await Promise.all(registrations.map((registration) => registration.unregister()));
+  const cacheNames = await caches.keys();
+  await Promise.all(cacheNames.map((name) => caches.delete(name)));
+  if (wasControlled) location.reload();
+});
+"#;
+
 #[tauri::command]
 fn log_info(message: String) {
     log::info!("{message}");
@@ -55,6 +69,11 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_log::Builder::new().build())
         .plugin(global_shortcuts)
+        .plugin(
+            tauri::plugin::Builder::<_, ()>::new("remove-service-workers")
+                .js_init_script(REMOVE_SERVICE_WORKERS)
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![write_now_playing, log_info])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
