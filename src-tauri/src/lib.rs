@@ -3,7 +3,7 @@ mod ytdlp;
 use std::fs;
 use std::path::PathBuf;
 use tauri::Emitter;
-use tauri_plugin_global_shortcut::{Code, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
 /// Older builds installed a service worker that serves the assets of the version
 /// that installed it, and relying on it to update itself left it in place on some
@@ -44,12 +44,6 @@ fn write_now_playing(title: String, path: Option<String>) -> Result<(), String> 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let global_shortcuts = tauri_plugin_global_shortcut::Builder::new()
-        .with_shortcuts([
-            Shortcut::new(None, Code::MediaTrackNext),
-            Shortcut::new(None, Code::MediaTrackPrevious),
-            Shortcut::new(None, Code::MediaPlayPause),
-        ])
-        .expect("failed to configure global shortcuts")
         .with_handler(|app, shortcut, event| {
             if event.state != ShortcutState::Pressed {
                 return;
@@ -78,6 +72,19 @@ pub fn run() {
                 .js_init_script(REMOVE_SERVICE_WORKERS)
                 .build(),
         )
+        .setup(|app| {
+            // Another program may already own a media key; the app works without it.
+            for key in [
+                Code::MediaTrackNext,
+                Code::MediaTrackPrevious,
+                Code::MediaPlayPause,
+            ] {
+                if let Err(error) = app.global_shortcut().register(Shortcut::new(None, key)) {
+                    log::warn!("media key {key} is unavailable: {error}");
+                }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             write_now_playing,
             log_info,
