@@ -2,6 +2,14 @@
 
 Simple app to shuffle youtube playlists and queue the songs, with some basic twitch chat integration for song requests
 
+## Import a playlist by URL
+
+In the desktop app, paste a YouTube playlist URL into the **Import** card. Private playlists are not supported.
+
+The app ships with a fixed yt-dlp version, which `npm run tauri` downloads and verifies at build time. If YouTube changes break it, update the version and checksums in `scripts/fetch-yt-dlp.mjs` and release a new app version. When running `cargo` directly on a fresh checkout, run `node scripts/fetch-yt-dlp.mjs` first.
+
+The hosted website cannot run yt-dlp, so use a JSON export there, as described below.
+
 ## download [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation)
 
 For a faster export that only lists playlist entries, you can use `--flat-playlist`:

@@ -1,11 +1,13 @@
 import { CodeHighlight } from '@mantine/code-highlight';
-import { Anchor, Button, Card, Code, Group, Stack, Text } from '@mantine/core';
+import { Anchor, Button, Card, Code, Group, Stack, Text, TextInput } from '@mantine/core';
+import { useState, type FormEvent } from 'react';
 import { EXTERNAL_LINKS } from '../constants/links';
 
 type ImportCardProps = {
   hasQueue: boolean;
   onImportYtdlp: () => void;
   onImportHtml: () => void;
+  onImportUrl?: (input: string) => Promise<boolean>;
   onReshuffle: () => void;
   onExportQueue: () => void;
   onOpenManualInput: () => void;
@@ -16,16 +18,51 @@ export function ImportCard({
   hasQueue,
   onImportYtdlp,
   onImportHtml,
+  onImportUrl,
   onReshuffle,
   onExportQueue,
   onOpenManualInput
 }: ImportCardProps) {
+  const [url, setUrl] = useState('');
+  const [isImportingUrl, setIsImportingUrl] = useState(false);
+
+  const handleUrlSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!onImportUrl || isImportingUrl) {
+      return;
+    }
+
+    setIsImportingUrl(true);
+    if (await onImportUrl(url)) {
+      setUrl('');
+    }
+    setIsImportingUrl(false);
+  };
+
   return (
     <Card withBorder radius="md">
       <Stack gap="sm">
         <Text size="xs" c="dimmed" fw={500}>
           Import
         </Text>
+
+        {onImportUrl && (
+          <form onSubmit={handleUrlSubmit}>
+            <Group gap="xs" align="flex-end" wrap="nowrap">
+              <TextInput
+                label="YouTube playlist URL"
+                placeholder="https://www.youtube.com/playlist?list=..."
+                value={url}
+                onChange={(event) => setUrl(event.currentTarget.value)}
+                disabled={isImportingUrl}
+                flex={1}
+              />
+              <Button type="submit" loading={isImportingUrl} disabled={!url.trim()}>
+                Import
+              </Button>
+            </Group>
+          </form>
+        )}
 
         <Group gap="xs" wrap="wrap">
           <Button variant="light" onClick={onImportYtdlp}>

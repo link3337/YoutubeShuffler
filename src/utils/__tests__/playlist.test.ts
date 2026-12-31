@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  extractPlaylistId,
   extractVideoIdFromLine,
   fisherYatesShuffle,
   formatDuration,
@@ -46,6 +47,18 @@ describe('playlist utils', () => {
     expect(extractVideoIdFromLine('https://youtu.be/efgh5678')).toBe('efgh5678');
     expect(extractVideoIdFromLine('https://www.youtube.com/embed/ijkl9012')).toBe('ijkl9012');
     expect(extractVideoIdFromLine('not a video')).toBeNull();
+  });
+
+  it('extractPlaylistId accepts playlist links and IDs only', () => {
+    const id = 'PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf';
+    expect(extractPlaylistId(` https://www.youtube.com/playlist?list=${id}&si=x `)).toBe(id);
+    expect(extractPlaylistId(`music.youtube.com/watch?v=dQw4w9WgXcQ&list=${id}`)).toBe(id);
+    expect(extractPlaylistId(`https://youtu.be/dQw4w9WgXcQ?list=${id}`)).toBe(id);
+    expect(extractPlaylistId(id)).toBe(id);
+    expect(extractPlaylistId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBeNull();
+    expect(extractPlaylistId('dQw4w9WgXcQ')).toBeNull();
+    expect(extractPlaylistId(`https://notyoutube.com/playlist?list=${id}`)).toBeNull();
+    expect(extractPlaylistId('')).toBeNull();
   });
 
   it('sanitizeTitleForTextFile trims and normalizes spaces', () => {

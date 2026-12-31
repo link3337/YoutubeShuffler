@@ -28,6 +28,11 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "externalBin": ["yt-dlp/yt-playlist-shuffler-ytdlp"],
+    "resources": {
+      "yt-dlp/LICENSE.txt": "licenses/yt-dlp/LICENSE.txt",
+      "yt-dlp/THIRD_PARTY_LICENSES.txt": "licenses/yt-dlp/THIRD_PARTY_LICENSES.txt"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

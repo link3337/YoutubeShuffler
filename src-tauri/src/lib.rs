@@ -1,3 +1,5 @@
+mod ytdlp;
+
 use std::fs;
 use std::path::PathBuf;
 use tauri::Emitter;
@@ -76,7 +78,11 @@ pub fn run() {
                 .js_init_script(REMOVE_SERVICE_WORKERS)
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![write_now_playing, log_info])
+        .invoke_handler(tauri::generate_handler![
+            write_now_playing,
+            log_info,
+            ytdlp::fetch_playlist
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

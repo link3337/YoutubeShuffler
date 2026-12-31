@@ -1,5 +1,5 @@
-import { info } from '@tauri-apps/plugin-log';
 import type { VideoItem } from '../types';
+import { safeInvoke } from './tauri';
 
 export function fisherYatesShuffle<T>(arr: T[]): T[] {
   for (let i = arr.length - 1; i > 0; i -= 1) {
@@ -51,6 +51,23 @@ export function extractVideoIdFromLine(line: string): string | null {
   }
 
   return null;
+}
+
+export function extractPlaylistId(input: string): string | null {
+  const text = input.trim();
+  // Bare IDs are longer than the 11 characters of a video ID.
+  if (/^[a-zA-Z0-9_-]{12,}$/.test(text)) {
+    return text;
+  }
+
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    const isYouTube = /(^|\.)(youtube\.com|youtu\.be)$/.test(url.hostname);
+    const id = url.searchParams.get('list') ?? '';
+    return isYouTube && /^[a-zA-Z0-9_-]+$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
 }
 
 export function sanitizeTitleForTextFile(title: string): string {
@@ -109,7 +126,9 @@ type YouTubeTitleLookupDebug = {
 export async function fetchYouTubeVideoTitle(videoId: string): Promise<string | null> {
   const logLookup = (event: YouTubeTitleLookupDebug) => {
     const status = event.httpStatus ? `${event.status}(${event.httpStatus})` : event.status;
-    void info(`[youtube-title-lookup] ${status} ${event.videoId} - ${event.message}`);
+    void safeInvoke('log_info', {
+      message: `[youtube-title-lookup] ${status} ${event.videoId} - ${event.message}`
+    });
   };
 
   const normalizedVideoId = String(videoId || '').trim();

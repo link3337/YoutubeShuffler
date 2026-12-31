@@ -81,3 +81,51 @@ test('load playlist json then interact with queue and controls', async ({ page }
   const afterQueueClickText = await nowPlaying.textContent();
   expect(afterQueueClickText).not.toBe(initialText);
 });
+
+test('desktop app imports a playlist by URL', async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: unknown[] = [];
+    Object.assign(window, {
+      fetchPlaylistCalls: calls,
+      __TAURI_INTERNALS__: {
+        transformCallback: () => 0,
+        invoke: async (command: string, args: unknown) => {
+          if (command !== 'fetch_playlist') {
+            return 0;
+          }
+          calls.push(args);
+          if (calls.length === 1) {
+            throw 'Private playlist';
+          }
+          return JSON.stringify({
+            title: 'Vol. 2',
+            entries: [{ id: 'dQw4w9WgXcQ', title: 'Imported song', duration: 60 }]
+          });
+        }
+      }
+    });
+  });
+  await page.goto('/home');
+
+  const input = page.getByRole('textbox', { name: 'YouTube playlist URL' });
+  const submit = page.getByRole('button', { name: 'Import', exact: true });
+  await input.fill('https://www.youtube.com/playlist?list=PL1234567890');
+
+  await submit.click();
+  await expect(page.getByText('Private playlist')).toBeVisible();
+  await expect(input).toHaveValue(/PL1234567890/);
+
+  await submit.click();
+  await expect(page.getByRole('button', { name: /^1\. Imported song/ })).toBeVisible();
+  await expect(page.getByText('Vol. 2').first()).toBeVisible();
+  await expect(input).toHaveValue('');
+  expect(await page.evaluate(() => (window as any).fetchPlaylistCalls[1])).toEqual({
+    playlistId: 'PL1234567890'
+  });
+});
+
+test('website does not offer import by URL', async ({ page }) => {
+  await page.goto('/home');
+  await expect(page.getByRole('button', { name: 'Open Manual Input' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'YouTube playlist URL' })).toHaveCount(0);
+});

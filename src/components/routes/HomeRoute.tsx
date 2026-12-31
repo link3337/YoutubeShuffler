@@ -21,6 +21,8 @@ export default function HomeRoute() {
     message,
     handleImportYtdlp,
     handleImportHtml,
+    handleImportUrl,
+    isWebNowPlayingMode,
     reshuffleKeepCurrent,
     handleExportQueue,
     handleLoadManual,
@@ -42,6 +44,8 @@ export default function HomeRoute() {
           hasQueue={queue.length > 0}
           onImportYtdlp={handleImportYtdlp}
           onImportHtml={handleImportHtml}
+          // yt-dlp only runs in the desktop app.
+          onImportUrl={isWebNowPlayingMode ? undefined : handleImportUrl}
           onReshuffle={reshuffleKeepCurrent}
           onExportQueue={handleExportQueue}
           onOpenManualInput={() => setManualModalOpened(true)}

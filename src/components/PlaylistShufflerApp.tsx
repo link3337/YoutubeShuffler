@@ -25,6 +25,7 @@ import {
 } from '../utils/importedPlaylistsDb';
 import {
   downloadJson,
+  extractPlaylistId,
   extractVideoIdFromLine,
   fetchYouTubeVideoTitle,
   fisherYatesShuffle,
@@ -128,6 +129,7 @@ export type PlaylistShufflerOutletContext = {
   playIndex: (index: number) => void;
   handleImportYtdlp: () => void;
   handleImportHtml: () => void;
+  handleImportUrl: (input: string) => Promise<boolean>;
   previousVideo: () => void;
   nextVideo: () => void;
   reshuffleKeepCurrent: () => void;
@@ -1152,6 +1154,52 @@ export default function PlaylistShufflerApp({
     }
   }, []);
 
+  const importYtdlpJson = useCallback(
+    async (text: string, name: string) => {
+      const items = uniqueBy(
+        await restoreSavedTitles(parseYtDlpJson(text)),
+        (item) => item.videoId
+      );
+      setQueueAndPlay(items, 'yt-dlp import');
+      try {
+        const savedSummary = await saveImportedPlaylist({ name, source: 'yt-dlp', items });
+        setQueueSourcePlaylist({
+          id: savedSummary.id,
+          name: savedSummary.name,
+          videoIds: collectVideoIds(items)
+        });
+        await refreshImportedPlaylists();
+      } catch (saveError) {
+        console.warn('Could not save imported playlist', saveError);
+      }
+    },
+    [refreshImportedPlaylists, restoreSavedTitles, setQueueAndPlay]
+  );
+
+  const handleImportUrl = useCallback(
+    async (input: string): Promise<boolean> => {
+      const playlistId = extractPlaylistId(input);
+      if (!playlistId) {
+        updateMessage('Paste a YouTube playlist URL (it contains "list=") or a playlist ID.');
+        return false;
+      }
+
+      try {
+        updateMessage('');
+        setStatus('Fetching playlist...');
+        const text = (await safeInvoke<string>('fetch_playlist', { playlistId })) ?? '';
+        const { title } = JSON.parse(text) as { title?: string };
+        await importYtdlpJson(text, title || playlistId);
+        return true;
+      } catch (error) {
+        setStatus('');
+        updateMessage(String(error instanceof Error ? error.message : error));
+        return false;
+      }
+    },
+    [importYtdlpJson, setStatus, updateMessage]
+  );
+
   const handleYtdlpFileChange = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.currentTarget.files?.[0];
@@ -1164,40 +1212,16 @@ export default function PlaylistShufflerApp({
         updateMessage('');
         setStatus('Reading yt-dlp JSON...');
         const text = await file.text();
-        const items = uniqueBy(
-          await restoreSavedTitles(parseYtDlpJson(text)),
-          (item) => item.videoId
+        await importYtdlpJson(
+          text,
+          deriveImportedPlaylistName(file.name || '', 'yt-dlp import')
         );
-        setQueueAndPlay(items, 'yt-dlp import');
-        void (async () => {
-          try {
-            const savedSummary = await saveImportedPlaylist({
-              name: deriveImportedPlaylistName(file.name || '', 'yt-dlp import'),
-              source: 'yt-dlp',
-              items
-            });
-            setQueueSourcePlaylist({
-              id: savedSummary.id,
-              name: savedSummary.name,
-              videoIds: collectVideoIds(items)
-            });
-            await refreshImportedPlaylists();
-          } catch (saveError) {
-            console.warn('Could not save imported playlist', saveError);
-          }
-        })();
       } catch (error) {
         setStatus('');
         updateMessage(String(error instanceof Error ? error.message : error));
       }
     },
-    [
-      deriveImportedPlaylistName,
-      refreshImportedPlaylists,
-      restoreSavedTitles,
-      setQueueAndPlay,
-      updateMessage
-    ]
+    [deriveImportedPlaylistName, importYtdlpJson, updateMessage]
   );
 
   const handleHtmlFileChange = useCallback(
@@ -1675,6 +1699,7 @@ export default function PlaylistShufflerApp({
     playIndex,
     handleImportYtdlp,
     handleImportHtml,
+    handleImportUrl,
     previousVideo,
     nextVideo,
     reshuffleKeepCurrent,

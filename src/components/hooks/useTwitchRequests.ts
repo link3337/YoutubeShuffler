@@ -114,17 +114,11 @@ export function useTwitchRequests({
       }
 
       const ircSocket = twitchSocketRef.current;
-      updateMessage(
-        `[twitch-debug] sending chat message to #${normalizedChannel}: ${sanitizedText}`
-      );
       if (ircSocket && ircSocket.readyState === WebSocket.OPEN) {
         // Prefer IRC send path when connected; this works with standard chat OAuth scopes.
         ircSocket.send(`PRIVMSG #${normalizedChannel} :${sanitizedText}`);
-        updateMessage('[twitch-debug] sent via IRC PRIVMSG.', true);
         return;
       }
-
-      updateMessage('[twitch-debug] IRC socket not open, attempting Helix fallback.');
 
       try {
         const validateResponse = await fetch('https://id.twitch.tv/oauth2/validate', {
@@ -207,8 +201,6 @@ export function useTwitchRequests({
             dropReason || sendPayload.message || 'Twitch rejected channel message send.'
           );
         }
-
-        updateMessage('[twitch-debug] sent via Helix chat/messages.', true);
       } catch (error) {
         updateMessage(`Could not send channel message: ${String(error)}`);
       }
