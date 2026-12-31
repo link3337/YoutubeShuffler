@@ -1,3 +1,4 @@
+mod export;
 mod twitch_token;
 mod ytdlp;
 
@@ -102,6 +103,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             write_now_playing,
             log_info,
+            export::save_export,
             ytdlp::fetch_playlist,
             twitch_token::load_twitch_token,
             twitch_token::save_twitch_token

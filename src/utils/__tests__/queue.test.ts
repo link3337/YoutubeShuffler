@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import type { VideoItem } from '../../types';
+import {
+  PendingRequests,
+  findAdjacentPlayableIndex,
+  formatRequestTitle,
+  insertItems,
+  insertRequest,
+  removeFromQueue,
+  renameRequest,
+  selectPlayableItems
+} from '../queue';
+
+const songs = (...ids: string[]): VideoItem[] =>
+  ids.map((videoId) => ({ videoId, title: `Song ${videoId}` }));
+const request = (videoId: string, user = 'Viewer'): VideoItem => ({
+  videoId,
+  title: formatRequestTitle(user, videoId)
+});
+const ids = (queue: VideoItem[]) => queue.map((item) => item.videoId).join('');
+
+describe('selectPlayableItems', () => {
+  it('drops unavailable videos and duplicates, counting only the former', () => {
+    const result = selectPlayableItems([
+      ...songs('a', 'b', 'a'),
+      { videoId: 'c', title: '[Private video]' }
+    ]);
+    expect(ids(result.items)).toBe('ab');
+    expect(result.unavailableCount).toBe(1);
+  });
+});
+
+describe('findAdjacentPlayableIndex', () => {
+  const queue = songs('a', 'b', 'c');
+
+  it('wraps around in both directions', () => {
+    expect(findAdjacentPlayableIndex(queue, 2, 1, new Set())).toBe(0);
+    expect(findAdjacentPlayableIndex(queue, 0, -1, new Set())).toBe(2);
+  });
+
+  it('skips failed videos', () => {
+    expect(findAdjacentPlayableIndex(queue, 0, 1, new Set(['b']))).toBe(2);
+    expect(findAdjacentPlayableIndex(queue, 0, 1, new Set(['b', 'c']))).toBe(0);
+  });
+
+  it('reports when nothing can be played', () => {
+    expect(findAdjacentPlayableIndex(queue, 0, 1, new Set(['a', 'b', 'c']))).toBe(-1);
+    expect(findAdjacentPlayableIndex([], -1, 1, new Set())).toBe(-1);
+  });
+});
+
+describe('inserting songs', () => {
+  it('adds songs next or at the end', () => {
+    expect(ids(insertItems(songs('a', 'b'), 0, songs('x', 'y'), true))).toBe('axyb');
+    expect(ids(insertItems(songs('a', 'b'), 0, songs('x', 'y'), false))).toBe('abxy');
+  });
+
+  it('puts requests after the current song and earlier requests', () => {
+    const queue = [...songs('a'), request('r'), ...songs('b')];
+    expect(ids(insertRequest(queue, 0, request('s')))).toBe('arsb');
+    expect(ids(insertRequest(queue, 2, request('s')))).toBe('arbs');
+    expect(ids(insertRequest([], -1, request('s')))).toBe('s');
+  });
+});
+
+describe('renameRequest', () => {
+  it('fills in the title and keeps who requested it', () => {
+    const queue = [...songs('a'), request('r')];
+    const renamed = renameRequest(queue, 'r', 'Viewer', 'Real title');
+    expect(renamed[1].title).toBe('[Request by Viewer] Real title');
+    expect(renameRequest(renamed, 'r', 'Viewer', 'Real title')).toBe(renamed);
+  });
+
+  it('leaves regular songs alone', () => {
+    const queue = songs('a');
+    expect(renameRequest(queue, 'a', 'Viewer', 'Real title')).toBe(queue);
+  });
+});
+
+describe('removeFromQueue', () => {
+  const queue = songs('a', 'b', 'c', 'd');
+  const remove = (currentIndex: number, ...indices: number[]) => {
+    const result = removeFromQueue(queue, currentIndex, new Set(indices));
+    return [ids(result.queue), result.currentIndex, result.removedCurrent];
+  };
+
+  it('keeps the current song when others are removed', () => {
+    expect(remove(2, 0)).toEqual(['bcd', 1, false]);
+    expect(remove(1, 3)).toEqual(['abc', 1, false]);
+    expect(remove(2, 0, 1, 3)).toEqual(['c', 0, false]);
+  });
+
+  it('moves on to the following song when the current one is removed', () => {
+    expect(remove(1, 1)).toEqual(['acd', 1, true]);
+    expect(remove(3, 3)).toEqual(['abc', 2, true]);
+    expect(remove(2, 0, 2)).toEqual(['bd', 1, true]);
+  });
+
+  it('has no current song once the queue is empty', () => {
+    expect(remove(1, 0, 1, 2, 3)).toEqual(['', -1, true]);
+  });
+});
+
+describe('PendingRequests', () => {
+  it('counts per user, ignoring case', () => {
+    const pending = new PendingRequests();
+    pending.add('Viewer');
+    pending.add('viewer');
+    pending.add('other');
+    expect(pending.count('VIEWER')).toBe(2);
+    expect(pending.count('other')).toBe(1);
+  });
+
+  it('frees one slot per request, even if it is played and then removed', () => {
+    const pending = new PendingRequests();
+    pending.add('Viewer');
+    pending.add('Viewer');
+    pending.settle(request('r'));
+    pending.settle(request('r'));
+    expect(pending.count('Viewer')).toBe(1);
+  });
+
+  it('counts a song again when it is requested after leaving the queue', () => {
+    const pending = new PendingRequests();
+    pending.add('Viewer');
+    pending.settle(request('r'));
+    pending.forgetMissing(new Set());
+    pending.add('Viewer');
+    pending.settle(request('r'));
+    expect(pending.count('Viewer')).toBe(0);
+  });
+
+  it('ignores songs nobody requested', () => {
+    const pending = new PendingRequests();
+    pending.add('Viewer');
+    pending.settle(songs('a')[0]);
+    expect(pending.count('Viewer')).toBe(1);
+  });
+});

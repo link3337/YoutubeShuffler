@@ -408,15 +408,3 @@ export async function parsePlaylistHtml(text: string): Promise<VideoItem[]> {
 
   return ids;
 }
-
-export function downloadJson(obj: unknown, filename: string): void {
-  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}

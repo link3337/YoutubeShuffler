@@ -1,0 +1,159 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const song = (videoId: string) => ({ videoId, title: `Song ${videoId}` });
+const request = (videoId: string) => ({ videoId, title: `[Request by Viewer] ${videoId}` });
+const A = song('aaaaaaaaaaa');
+const B = song('bbbbbbbbbbb');
+const C = song('ccccccccccc');
+const R = request('rrrrrrrrrrr');
+
+declare global {
+  interface Window {
+    player: { loaded: string[]; playing: boolean; ended: () => void; error: () => void };
+  }
+}
+
+/** Opens the app with a saved session, which starts playing at `currentIndex`. */
+async function openWith(page: Page, queue: object[], currentIndex: number) {
+  await page.addInitScript(
+    (session) => {
+      if (!localStorage.getItem('ytpl_last')) {
+        localStorage.setItem('ytpl_last', JSON.stringify(session));
+      }
+      class MockPlayer {
+        constructor(_element: unknown, options: any) {
+          const state = (data: number) => {
+            window.player.playing = data === 1;
+            options.events.onStateChange({ data });
+          };
+          window.player = {
+            loaded: [],
+            playing: false,
+            ended: () => state(0),
+            error: () => options.events.onError()
+          };
+          setTimeout(() => options.events.onReady({ target: this }), 0);
+        }
+        loadVideoById({ videoId }: { videoId: string }) {
+          window.player.loaded.push(videoId[0]);
+          window.player.playing = true;
+        }
+        playVideo() {
+          window.player.playing = true;
+        }
+        pauseVideo() {
+          window.player.playing = false;
+        }
+        getPlayerState() {
+          return window.player.playing ? 1 : 2;
+        }
+      }
+      Object.assign(window, {
+        YT: { Player: MockPlayer, PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2 } }
+      });
+    },
+    { queue, currentIndex }
+  );
+  await page.goto('/home');
+  await expect.poll(() => loaded(page)).toHaveLength(1);
+}
+
+const loaded = (page: Page) => page.evaluate(() => window.player.loaded.join(''));
+const session = (page: Page) =>
+  page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('ytpl_last') || 'null');
+    return (
+      saved && [
+        saved.queue.map((item: { videoId: string }) => item.videoId[0]).join(''),
+        saved.currentIndex
+      ]
+    );
+  });
+const press = (page: Page, key: string) =>
+  page.evaluate((code) => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code }));
+  }, key);
+
+test('next and previous wrap around and the position is saved', async ({ page }) => {
+  await openWith(page, [A, B, C], 1);
+  await press(page, 'MediaTrackNext');
+  await press(page, 'MediaTrackNext');
+  await press(page, 'MediaTrackPrevious');
+  expect(await loaded(page)).toBe('bcac');
+  expect(await session(page)).toEqual(['abc', 2]);
+});
+
+test('continues when a song ends and skips songs that fail', async ({ page }) => {
+  await openWith(page, [A, B, C], 0);
+  await page.evaluate(() => window.player.ended());
+  await page.evaluate(() => window.player.error());
+  await page.evaluate(() => window.player.ended());
+  await page.evaluate(() => window.player.ended());
+  expect(await loaded(page)).toBe('abcac');
+});
+
+test('loop repeats the current song', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ytpl_loop_current_song', 'true'));
+  await openWith(page, [A, B], 0);
+  await page.evaluate(() => window.player.ended());
+  expect(await loaded(page)).toBe('aa');
+});
+
+test('space bar pauses and resumes', async ({ page }) => {
+  await openWith(page, [A, B], 0);
+  await press(page, 'Space');
+  expect(await page.evaluate(() => window.player.playing)).toBe(false);
+  await press(page, 'Space');
+  expect(await page.evaluate(() => window.player.playing)).toBe(true);
+});
+
+test('removing songs keeps playing the right one', async ({ page }) => {
+  await openWith(page, [A, B, C], 1);
+  const remove = async (item: { title: string }) => {
+    await page.getByRole('button', { name: new RegExp(item.title) }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Remove from queue' }).click();
+  };
+
+  await remove(A);
+  await expect.poll(() => session(page)).toEqual(['bc', 0]);
+  expect(await loaded(page)).toBe('b');
+
+  await remove(B);
+  await expect.poll(() => session(page)).toEqual(['c', 0]);
+  expect(await loaded(page)).toBe('bc');
+
+  await remove(C);
+  await expect.poll(() => session(page)).toBeNull();
+  await expect(page.getByText('Queue is empty.').first()).toBeVisible();
+});
+
+test('desktop export reports where the file was saved', async ({ page }) => {
+  await page.addInitScript(() => {
+    let saves = 0;
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        transformCallback: () => 0,
+        invoke: async (command: string, args: { fileName: string; contents: string }) => {
+          if (command !== 'save_export') {
+            return 0;
+          }
+          saves += 1;
+          (window as any).savedExport = args;
+          return saves === 1 ? null : 'C:\\Music\\queue.json';
+        }
+      }
+    });
+  });
+  await openWith(page, [A, R], 0);
+  const exportQueue = page.getByRole('button', { name: 'Export queue JSON' });
+
+  // Cancelled in the save dialog.
+  await exportQueue.click();
+  await expect.poll(() => page.evaluate(() => (window as any).savedExport?.fileName)).toBeTruthy();
+  await expect(page.getByText(/^Exported/)).toHaveCount(0);
+
+  await exportQueue.click();
+  await expect(page.getByText('Exported to C:\\Music\\queue.json').first()).toBeVisible();
+  const contents = await page.evaluate(() => JSON.parse((window as any).savedExport.contents));
+  expect(contents).toMatchObject({ kind: 'ytpl-queue', items: [A, R] });
+});

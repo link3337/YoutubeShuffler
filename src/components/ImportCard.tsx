@@ -2,6 +2,7 @@ import { CodeHighlight } from '@mantine/code-highlight';
 import { Anchor, Button, Card, Code, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { EXTERNAL_LINKS } from '../constants/links';
+import type { MessageState } from '../types';
 
 type ImportCardProps = {
   hasQueue: boolean;
@@ -9,7 +10,7 @@ type ImportCardProps = {
   onImportHtml: () => void;
   onImportUrl?: (input: string) => Promise<boolean>;
   onReshuffle: () => void;
-  onExportQueue: () => void;
+  onExportQueue: () => Promise<MessageState | null>;
   onOpenManualInput: () => void;
   onToggleLoopCurrentSong: () => void;
 };
@@ -25,6 +26,7 @@ export function ImportCard({
 }: ImportCardProps) {
   const [url, setUrl] = useState('');
   const [isImportingUrl, setIsImportingUrl] = useState(false);
+  const [exportResult, setExportResult] = useState<MessageState | null>(null);
 
   const handleUrlSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -77,13 +79,23 @@ export function ImportCard({
           <Button onClick={onReshuffle} disabled={!hasQueue}>
             Reshuffle
           </Button>
-          <Button onClick={onExportQueue} disabled={!hasQueue}>
+          <Button onClick={async () => setExportResult(await onExportQueue())} disabled={!hasQueue}>
             Export queue JSON
           </Button>
           <Button variant="default" onClick={onOpenManualInput}>
             Open Manual Input
           </Button>
         </Group>
+        {exportResult && (
+          <Text
+            size="sm"
+            fw={600}
+            c={exportResult.ok ? 'green' : 'red'}
+            style={{ overflowWrap: 'anywhere' }}
+          >
+            {exportResult.text}
+          </Text>
+        )}
 
         <Text size="xs" c="dimmed">
           <b>Recommended: Faster export without metadata:</b> generate playlist.json via

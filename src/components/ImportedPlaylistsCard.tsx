@@ -1,12 +1,12 @@
 import { Badge, Button, Card, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
-import type { ImportedPlaylistSummary } from '../types';
+import type { ImportedPlaylistSummary, MessageState } from '../types';
 
 type ImportedPlaylistsCardProps = {
   playlists: ImportedPlaylistSummary[];
   onLoadPlaylist: (id: string) => void;
   onDeletePlaylist: (id: string) => void;
-  onExportPlaylist: (id: string) => void;
+  onExportPlaylist: (id: string) => Promise<MessageState | null>;
   onRenamePlaylist: (id: string, nextName: string) => void;
   onAddSong: (id: string, input: string) => Promise<{ ok: boolean; text: string }>;
   onSaveQueue: () => void;
@@ -37,9 +37,11 @@ export function ImportedPlaylistsCard({
   const [addingId, setAddingId] = useState<string | null>(null);
   const [songInput, setSongInput] = useState('');
   const [pendingDelete, setPendingDelete] = useState<ImportedPlaylistSummary | null>(null);
-  const [addResult, setAddResult] = useState<{ id: string; ok: boolean; text: string } | null>(
-    null
-  );
+  const [actionResult, setActionResult] = useState<{
+    id: string;
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   const submitSong = async () => {
     if (!addingId || !songInput.trim()) {
@@ -47,11 +49,16 @@ export function ImportedPlaylistsCard({
     }
     const id = addingId;
     const result = await onAddSong(id, songInput);
-    setAddResult({ id, ...result });
+    setActionResult({ id, ...result });
     if (result.ok) {
       setAddingId(null);
       setSongInput('');
     }
+  };
+
+  const exportPlaylist = async (id: string) => {
+    const result = await onExportPlaylist(id);
+    setActionResult(result && { id, ...result });
   };
 
   const beginEditing = (playlist: ImportedPlaylistSummary) => {
@@ -159,7 +166,7 @@ export function ImportedPlaylistsCard({
                       onClick={() => {
                         setAddingId(addingId === playlist.id ? null : playlist.id);
                         setSongInput('');
-                        setAddResult(null);
+                        setActionResult(null);
                       }}
                     >
                       Add song
@@ -167,7 +174,7 @@ export function ImportedPlaylistsCard({
                     <Button
                       size="compact-sm"
                       variant="light"
-                      onClick={() => onExportPlaylist(playlist.id)}
+                      onClick={() => void exportPlaylist(playlist.id)}
                     >
                       Export
                     </Button>
@@ -204,9 +211,14 @@ export function ImportedPlaylistsCard({
                       </Button>
                     </Group>
                   )}
-                  {addResult?.id === playlist.id && (
-                    <Text size="sm" fw={600} c={addResult.ok ? 'green' : 'red'}>
-                      {addResult.text}
+                  {actionResult?.id === playlist.id && (
+                    <Text
+                      size="sm"
+                      fw={600}
+                      c={actionResult.ok ? 'green' : 'red'}
+                      style={{ overflowWrap: 'anywhere' }}
+                    >
+                      {actionResult.text}
                     </Text>
                   )}
                 </Stack>

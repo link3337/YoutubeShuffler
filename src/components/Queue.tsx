@@ -13,6 +13,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import type { VideoItem } from '../types';
 import { formatDuration, formatDurationClock } from '../utils/playlist';
+import { isRequestItem } from '../utils/queue';
 import copyTextToClipboard from '../utils/util';
 import './Queue.css';
 import QueueContextMenu from './QueueContextMenu';
@@ -29,12 +30,6 @@ type QueueProps = {
   twitchConnected: boolean;
   isDarkMode?: boolean;
 };
-
-const REQUEST_ITEM_PATTERN = /^\[Request by [^\]]+\]\s+/i;
-
-function isRequestItem(item: VideoItem): boolean {
-  return REQUEST_ITEM_PATTERN.test((item.title || '').trim());
-}
 
 export function Queue({
   queue,
@@ -268,12 +263,12 @@ export function Queue({
             }}
             onRemoveFromPlaylist={
               onRemoveFromSavedPlaylist &&
-                savedPlaylistVideoIds?.has(queue[contextMenu.index]?.videoId ?? '')
+              savedPlaylistVideoIds?.has(queue[contextMenu.index]?.videoId ?? '')
                 ? () => {
-                  const idx = contextMenu.index;
-                  setContextMenu({ visible: false, x: 0, y: 0, index: null });
-                  if (idx != null && idx >= 0) setPendingPlaylistRemoval(idx);
-                }
+                    const idx = contextMenu.index;
+                    setContextMenu({ visible: false, x: 0, y: 0, index: null });
+                    if (idx != null && idx >= 0) setPendingPlaylistRemoval(idx);
+                  }
                 : undefined
             }
           />

@@ -137,6 +137,7 @@ test('an exported playlist can be imported by someone else', async ({ page, brow
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const file = await (await downloadPromise).path();
+  await expect(page.getByText(/Exported "playlist.json"/).first()).toBeVisible();
 
   const context = await browser.newContext();
   const friend = await context.newPage();
