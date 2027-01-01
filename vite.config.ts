@@ -42,7 +42,11 @@ export default defineConfig(async () => ({
       }
     })
   ],
-
+  build: {
+    // React and Mantine are most of the bundle and are needed on first render,
+    // so splitting would not help. Still warn if the bundle grows well past that.
+    chunkSizeWarningLimit: 800
+  },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx']
@@ -59,10 +63,10 @@ export default defineConfig(async () => ({
     host: host || false,
     hmr: host
       ? {
-          protocol: 'ws',
-          host,
-          port: 1421
-        }
+        protocol: 'ws',
+        host,
+        port: 1421
+      }
       : undefined,
     watch: {
       // 3. tell Vite to ignore watching `src-tauri`
