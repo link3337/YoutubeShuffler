@@ -1,6 +1,6 @@
 [package]
 name = "yt-playlist-shuffler"
-version = "0.1.5"
+version = "0.2.0"
 description = " Youtube Playlist Shuffler"
 authors = ["link3337"]
 edition = "2021"

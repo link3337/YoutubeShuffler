@@ -1,94 +1,94 @@
-# Youtube Playlist Shuffler
+<div align="center">
 
-Simple app to shuffle youtube playlists and queue the songs, with some basic twitch chat integration for song requests
+<img src="public/app-icon.png" alt="" width="96">
 
-## Import a playlist by URL
+# YouTube Playlist Shuffler
 
-In the desktop app, paste a YouTube playlist URL into the **Import** card. Private playlists are not supported.
+Shuffle YouTube playlists, manage the queue, and take song requests from Twitch chat.
 
-The app ships with a fixed yt-dlp version, which `npm run tauri` downloads and verifies at build time. If YouTube changes break it, update the version and checksums in `scripts/fetch-yt-dlp.mjs` and release a new app version. When running `cargo` directly on a fresh checkout, run `node scripts/fetch-yt-dlp.mjs` first.
+[Download](https://github.com/link3337/YoutubeShuffler/releases) · [Getting started](#getting-started) · [Twitch requests](#twitch-song-requests) · [OBS](#obs) · [Development](#development)
 
-The hosted website cannot run yt-dlp, so use a JSON export there, as described below.
+</div>
 
-## Refresh a saved playlist
+## Features
 
-In the desktop app, click **Refresh** on a saved playlist to add the songs that are new on YouTube. Playlists saved by older versions ask for their link once. Nothing is removed from the saved playlist.
+- **Shuffle** whole playlists, and optionally reshuffle each time the queue ends
+- **Save, refresh and share** playlists
+- **Twitch song requests** with per-command permissions and request limits
+- **OBS output** as a now-playing overlay or a text file
 
-## Share a playlist
+The app runs on the desktop (Windows, macOS, Linux) or as a website. Some features need the desktop app:
 
-Click **Export** on a saved playlist and send the file. Others load it with **Import playlist .json**, in the desktop app or on the website. Files from **Export queue JSON** work too.
+| Feature | Desktop | Website |
+| --- | :---: | :---: |
+| Import and share playlist files | ✅ | ✅ |
+| Twitch song requests by link or video ID | ✅ | ✅ |
+| Now-playing text file for OBS | ✅ | Chrome / Edge |
+| Import a playlist by URL | ✅ | ❌ |
+| Refresh a saved playlist | ✅ | ❌ |
+| Twitch song requests by name | ✅ | ❌ |
+| OBS overlay | ✅ | ❌ |
 
-## Shuffle at end
+## Getting started
 
-Turn on **Shuffle at end** below the player to get a new order each time the queue ends, instead of repeating the same one.
+**Desktop app:** paste a YouTube playlist URL into the **Import** card. Private playlists are not supported.
 
-## download [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation)
+**Website:** [export the playlist with yt-dlp](#export-a-playlist-with-yt-dlp), then load the file with **Import playlist .json**.
 
-For a faster export that only lists playlist entries, you can use `--flat-playlist`:
+### Playlists
 
-```
-yt-dlp.exe --flat-playlist -J "PLAYLIST_ID" > playlist.json
-```
+- **Refresh** (desktop) adds songs that are new on YouTube to a saved playlist. Nothing is removed from it. Playlists saved by older versions ask for their link once.
+- **Export** saves a playlist as a file you can send to others. They load it with **Import playlist .json**, in the desktop app or on the website. Files from **Export queue JSON** work too.
+- **Shuffle at end**, below the player, creates a new order each time the queue ends instead of repeating the same one.
 
-Flat playlist mode avoids fetching full metadata for each video, so fields such as `duration` may be `null` and the app cannot calculate the total playlist length.
+### Export a playlist with yt-dlp
 
-On Windows, run the executable directly and choose the JSON output filename:
+[Install yt-dlp](https://github.com/yt-dlp/yt-dlp#installation), then run one of these commands. They are written for Windows; on other systems, use `yt-dlp` instead of `yt-dlp.exe`.
+
+**Fast (recommended).** Lists only the playlist entries. Durations may be missing, in which case the app cannot calculate the total length.
 
 ```bat
-yt-dlp.exe --skip-download --dump-single-json --no-warnings "PLAYLIST_ID" > playlist.json
+yt-dlp.exe --flat-playlist -J "PLAYLIST_URL" > playlist.json
 ```
 
-This performs full metadata extraction without downloading media, so it does not require ffmpeg. Do not add `--flat-playlist`; that mode often leaves video durations as `null`.
-
-YouTube can rate limit requests made during full metadata extraction, sometimes blocking further requests for up to an hour. It is recommended to use `--sleep-requests` (or `-t sleep`) to add a delay between video requests, e.g.:
+**With full metadata, including durations.** Slower, but does not download any media or need ffmpeg.
 
 ```bat
-yt-dlp.exe --skip-download --dump-single-json --no-warnings --sleep-requests 1 "PLAYLIST_ID" > playlist.json
+yt-dlp.exe --skip-download --dump-single-json --no-warnings --sleep-requests 1 "PLAYLIST_URL" > playlist.json
 ```
 
-## Twitch chat song requests
+> [!TIP]
+> Keep `--sleep-requests 1` for the full export. Without a delay, YouTube may block further requests for up to an hour.
 
-- Open the app and use the **Twitch song requests** card.
-- Generate an OAUTH token and set it, press connect to chat.
+## Twitch song requests
 
-### Generate a Twitch token (chat:read + chat:edit + user:read:chat + user:write:chat)
+Viewers can request songs in chat with a link or video ID:
 
-1. Go to https://twitchtokengenerator.com/.
-2. Under **Bot Chat Token**, click **Generate Token**.
-3. Sign in with the Twitch account you want the app to use in chat.
-4. On the permissions/scopes page, make sure these are checked:
+```
+!sr https://www.youtube.com/watch?v=dQw4w9WgXcQ
+!songrequest dQw4w9WgXcQ
+```
+
+In the desktop app they can also request by name, such as `!sr yoasobi idol`. This searches the official releases on YouTube Music.
+
+### Connect to chat
+
+1. Open [twitchtokengenerator.com](https://twitchtokengenerator.com/) and click **Generate Token** under **Bot Chat Token**.
+2. Sign in with the Twitch account the app should use in chat.
+3. Make sure these scopes are checked, then approve the request:
    - `chat:read`
    - `chat:edit`
    - `user:read:chat`
    - `user:write:chat`
-5. Approve the authorization request.
-6. Copy the generated token (it usually looks like `oauth:xxxxxxxx...`).
-7. In this app's **Twitch song requests** card:
-   - Set your Twitch channel/user name.
-   - Paste the token into the OAuth token field.
-   - Click **Connect**.
+   - `moderator:read:followers` (only if you set a command to **Followers and up**; the token must then belong to the streamer or a moderator)
+4. In the app, go to **Settings** > **Twitch song requests**, enter your channel name, paste the token and connect.
 
-Notes:
+If connecting fails, check that the token starts with `oauth:` (add it if it is missing), or generate a new one with all scopes selected.
 
-- Keep this token private. It can post/read chat as that account.
-- If your token does not start with `oauth:`, prepend `oauth:` before pasting.
-- If connect fails, generate a new token and verify all scopes are selected.
+> [!WARNING]
+> Keep the token private. Anyone who has it can read and post in chat as that account.
 
-```
-!sr https://www.youtube.com/watch?v=dQw4w9WgXcQ
-```
-
-or
-
-```
-!songrequest dQw4w9WgXcQ
-```
-
-In the desktop app, viewers can also request by name, such as `!sr yoasobi idol`. This searches the official releases on YouTube Music.
-
-### Chat commands and permissions
-
-Under **Settings** > **Chat commands**, choose who can use each command: everyone, followers, subscribers, VIPs, moderators, only the streamer, or nobody.
+### Chat commands
 
 | Command | What it does | Default |
 | --- | --- | --- |
@@ -101,26 +101,50 @@ Under **Settings** > **Chat commands**, choose who can use each command: everyon
 | `!voteskip` | Skip once enough viewers have voted | Off |
 | `!skip` | Skip right away | Moderators |
 
+Under **Settings** > **Chat commands**, choose who can use each command: everyone, followers, subscribers, VIPs, moderators, only the streamer, or nobody.
+
 The same card has the request limits: waiting songs per viewer, time between requests and, in the desktop app, song length.
 
-**Followers and up** needs a token of the streamer or a moderator with the extra scope `moderator:read:followers`.
+## OBS
 
-## OBS overlay
+### Overlay (desktop)
 
-The desktop app keeps a now-playing page with the thumbnail, title, artist and requester. In OBS, add a **Browser** source, tick **Local file** and choose the file shown under **Settings** > **OBS overlay**. The same card has switches for everything but the title.
+Shows the thumbnail, title, artist and requester of the current song.
 
-## Hosted Website + OBS text file output
+1. In OBS, add a **Browser** source and tick **Local file**.
+2. Choose the file shown under **Settings** > **OBS overlay**.
+3. Set the size to about 600 × 120.
 
-You can use this app from a hosted website and still write a local `current_song.txt` for OBS.
+Everything except the title can be switched off in the same card.
 
-1. Open the hosted app in Chrome or Edge.
-2. Go to **Settings** > **Now Playing Output**.
-3. Click **Choose local output file** and pick (or create) your local `.txt` file.
-4. In OBS, add a Text source that reads from that same file path.
-5. Start playback in the app; the selected file will be updated per song.
+### Text file
 
-Notes:
+The app can write the current song to a text file, which an OBS **Text** source can read. Set it up under **Settings** > **Now Playing Output**:
 
-- This requires HTTPS (or localhost) because browsers only allow local file access in secure contexts.
-- If browser permission is revoked, choose the file again.
-- Tauri desktop mode still uses the folder-based output behavior.
+- **Desktop:** choose a folder. The app writes `current_song.txt` there.
+- **Website:** in Chrome or Edge, click **Choose local output file** and pick or create a `.txt` file. This needs HTTPS or localhost. If the browser revokes its permission, choose the file again.
+
+## Development
+
+You need [Node.js](https://nodejs.org) and, for the desktop app, the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+
+```sh
+npm install
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Run the website at `http://localhost:1420` |
+| `npm run tauri dev` | Run the desktop app |
+| `npm run build` | Build the website |
+| `npm run tauri build` | Build the desktop app |
+| `npm run test:run` | Run the unit tests |
+| `npm run e2e` | Run the Playwright tests (first run `npx playwright install`) |
+
+Built with [Tauri](https://tauri.app), [React](https://react.dev), [Mantine](https://mantine.dev) and [Vite](https://vite.dev).
+
+### Bundled yt-dlp
+
+The desktop app ships with a fixed yt-dlp version, which `npm run tauri` downloads and verifies. If YouTube changes break it, update the version and checksums in `scripts/fetch-yt-dlp.mjs` and release a new app version.
+
+When running `cargo` directly on a fresh checkout, run `node scripts/fetch-yt-dlp.mjs` first.
