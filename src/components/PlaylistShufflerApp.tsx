@@ -1,4 +1,4 @@
-import { Box } from '@mantine/core';
+import { Box, Stack } from '@mantine/core';
 import { useCallback } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import '../App.css';
@@ -141,10 +141,9 @@ export default function PlaylistShufflerApp({
   };
 
   return (
-    <>
-      <Outlet context={outletContext} />
-
-      <Box mt="md" style={!isHomeRoute ? { display: 'none' } : undefined}>
+    <Stack gap="md">
+      {/* Moved with CSS when the queue is empty: moving the element would reload the player. */}
+      <Box display={isHomeRoute ? undefined : 'none'} style={{ order: queue.length ? 0 : 1 }}>
         <PlayerQueueSection
           nowPlaying={nowPlaying}
           playerRef={player.playerContainerRef}
@@ -171,6 +170,8 @@ export default function PlaylistShufflerApp({
         />
       </Box>
 
+      <Outlet context={outletContext} />
+
       <div className="hidden-inputs">
         <input
           ref={library.fileInputYtdlpRef}
@@ -185,6 +186,6 @@ export default function PlaylistShufflerApp({
           onChange={library.handleHtmlFileChange}
         />
       </div>
-    </>
+    </Stack>
   );
 }

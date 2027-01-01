@@ -16,6 +16,7 @@ Shuffle YouTube playlists, manage the queue, and take song requests from Twitch 
 - **Save, refresh and share** playlists
 - **Twitch song requests** with per-command permissions and request limits
 - **OBS output** as a now-playing overlay or a text file
+- **Themes** with any accent color, in dark and light mode
 
 The app runs on the desktop (Windows, macOS, Linux) or as a website. Some features need the desktop app:
 
@@ -115,7 +116,7 @@ Shows the thumbnail, title, artist and requester of the current song.
 2. Choose the file shown under **Settings** > **OBS overlay**.
 3. Set the size to about 600 × 120.
 
-Everything except the title can be switched off in the same card.
+Everything except the title can be switched off in the same card. It can also use the colors of the app theme, which you choose under **Settings** > **Appearance**.
 
 ### Text file
 

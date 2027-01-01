@@ -14,7 +14,8 @@ type OverlayCardProps = {
 const SWITCHES: Array<{ option: keyof OverlayOptions; label: string }> = [
   { option: 'thumbnail', label: 'Show the thumbnail' },
   { option: 'artist', label: 'Show the artist' },
-  { option: 'requester', label: 'Show who requested the song' }
+  { option: 'requester', label: 'Show who requested the song' },
+  { option: 'themed', label: 'Use the colors of the app theme' }
 ];
 
 export function OverlayCard({ overlayPath, options, onOptionsChange }: OverlayCardProps) {

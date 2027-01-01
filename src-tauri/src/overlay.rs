@@ -16,6 +16,16 @@ pub struct Song {
     artist: String,
     requested_by: String,
     show_thumbnail: bool,
+    /// The page uses its own colors without these.
+    colors: Option<Colors>,
+}
+
+/// CSS colors of the app theme.
+#[derive(Deserialize, Serialize)]
+pub struct Colors {
+    background: String,
+    text: String,
+    accent: String,
 }
 
 /// Shows a song, or hides the overlay. Returns the path of the page.

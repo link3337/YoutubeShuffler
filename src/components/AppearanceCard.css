@@ -1,0 +1,17 @@
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--mantine-radius-md);
+  transition: border-color 120ms ease;
+}
+
+.theme-option:hover {
+  border-color: var(--mantine-color-dimmed);
+}
+
+.theme-option[data-checked] {
+  border-color: var(--mantine-color-brand-5);
+  box-shadow: 0 0 0 1px var(--mantine-color-brand-5);
+}

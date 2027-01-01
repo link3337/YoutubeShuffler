@@ -41,8 +41,8 @@ export default function HomeRoute() {
 
   return (
     <>
-      <Header />
-      <SimpleGrid cols={{ base: 1, md: 2, xl: 2 }} spacing="md" mt="md">
+      {!queue.length && <Header />}
+      <SimpleGrid cols={{ base: 1, md: 2, xl: 2 }} spacing="md">
         <ImportCard
           hasQueue={queue.length > 0}
           onImportYtdlp={handleImportYtdlp}

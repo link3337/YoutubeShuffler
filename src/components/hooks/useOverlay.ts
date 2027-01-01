@@ -1,3 +1,4 @@
+import { rgba, useComputedColorScheme, useMantineTheme } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { usePlaylistStore } from '../../stores/playlistStore';
 import { fetchChannelName, pickArtist } from '../../utils/artist';
@@ -6,10 +7,15 @@ import { isTauriRuntime, safeInvoke } from '../../utils/tauri';
 
 const STORAGE_KEY = 'ytpl_overlay_options';
 
-export type OverlayOptions = { thumbnail: boolean; artist: boolean; requester: boolean };
+export type OverlayOptions = {
+  thumbnail: boolean;
+  artist: boolean;
+  requester: boolean;
+  themed: boolean;
+};
 
 function loadOptions(): OverlayOptions {
-  const defaults = { thumbnail: true, artist: true, requester: true };
+  const defaults = { thumbnail: true, artist: true, requester: true, themed: false };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') };
   } catch {
@@ -29,6 +35,12 @@ export function useOverlay() {
   });
   const fallbackTitle = usePlaylistStore((state) => state.nowPlaying.title);
   const title = queuedTitle ?? fallbackTitle;
+
+  const { colors, white, black } = useMantineTheme();
+  const isDark = useComputedColorScheme('dark') === 'dark';
+  const background = rgba(isDark ? colors.dark[7] : white, 0.88);
+  const text = isDark ? white : black;
+  const accent = colors.brand[5];
 
   useEffect(() => {
     if (!isTauriRuntime()) {
@@ -52,7 +64,8 @@ export function useOverlay() {
             title: parsed.title,
             artist,
             requestedBy: overlayOptions.requester ? parsed.requestedBy : '',
-            showThumbnail: overlayOptions.thumbnail
+            showThumbnail: overlayOptions.thumbnail,
+            colors: overlayOptions.themed ? { background, text, accent } : null
           }
         : null;
       try {
@@ -65,7 +78,7 @@ export function useOverlay() {
     return () => {
       outdated = true;
     };
-  }, [overlayOptions, title, videoId]);
+  }, [accent, background, overlayOptions, text, title, videoId]);
 
   const setOverlayOptions = (options: OverlayOptions) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(options));

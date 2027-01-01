@@ -12,7 +12,7 @@ export function StatusMessage({ status, message }: StatusMessageProps) {
   }
 
   return (
-    <Paper withBorder radius="lg" px="md" py="sm" mt="md">
+    <Paper withBorder radius="lg" px="md" py="sm">
       {status && (
         <Text c="dimmed" size="sm">
           {status}

@@ -6,7 +6,7 @@ body {
   background:
     radial-gradient(
       circle at top right,
-      color-mix(in srgb, var(--mantine-color-brand-5) 20%, transparent),
+      color-mix(in srgb, var(--mantine-color-brand-5) calc(20% * var(--app-glow)), transparent),
       transparent 40%
     ),
     var(--mantine-color-body);
@@ -25,7 +25,11 @@ html:root[data-mantine-color-scheme='dark'] {
 }
 
 :root[data-mantine-color-scheme='light'] body {
-  background-color: color-mix(in srgb, var(--mantine-color-brand-5) 8%, white);
+  background-color: color-mix(
+    in srgb,
+    var(--mantine-color-brand-5) calc(8% * var(--app-glow)),
+    white
+  );
 }
 
 .panel {
@@ -38,7 +42,7 @@ html:root[data-mantine-color-scheme='dark'] {
   background:
     linear-gradient(
       100deg,
-      color-mix(in srgb, var(--mantine-color-brand-5) 24%, transparent),
+      color-mix(in srgb, var(--mantine-color-brand-5) calc(24% * var(--app-glow)), transparent),
       transparent 60%
     ),
     color-mix(in srgb, var(--mantine-color-body) 86%, transparent);

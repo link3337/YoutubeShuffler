@@ -53,7 +53,7 @@ export function PlayerQueueSection({
   isDarkMode
 }: PlayerQueueSectionProps) {
   return (
-    <SimpleGrid cols={{ base: 1, md: 2 }} spacing={{ base: 'sm', md: 'md' }} mt="md">
+    <SimpleGrid cols={{ base: 1, md: 2 }} spacing={{ base: 'sm', md: 'md' }}>
       <PlayerArea
         nowPlaying={nowPlaying}
         playerRef={playerRef}

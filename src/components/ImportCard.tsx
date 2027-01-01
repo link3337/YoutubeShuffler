@@ -6,6 +6,23 @@ import { EXTERNAL_LINKS } from '../constants/links';
 import type { MessageState } from '../types';
 import { CardTitle } from './CardTitle';
 
+const COMMAND_STYLES = {
+  codeHighlight: { overflow: 'visible' },
+  pre: {
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    borderRadius: 'var(--mantine-radius-sm)',
+    overflow: 'hidden'
+  },
+  controls: {
+    top: 'calc(-1 * var(--mantine-spacing-lg))',
+    borderRadius: 'var(--mantine-radius-sm)',
+    right: 0
+  },
+  // The default color is almost invisible in light mode.
+  control: { color: 'var(--mantine-color-dimmed)' }
+} as const;
+
 type ImportCardProps = {
   hasQueue: boolean;
   onImportYtdlp: () => void;
@@ -110,20 +127,7 @@ export function ImportCard({
         <CodeHighlight
           language="bash"
           code={'yt-dlp.exe --flat-playlist -J "PLAYLIST_URL" > playlist.json'}
-          styles={{
-            codeHighlight: { overflow: 'visible' },
-            pre: {
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-              borderRadius: 'var(--mantine-radius-sm)',
-              overflow: 'hidden'
-            },
-            controls: {
-              top: 'calc(-1 * var(--mantine-spacing-lg))',
-              borderRadius: 'var(--mantine-radius-sm)',
-              right: 0
-            }
-          }}
+          styles={COMMAND_STYLES}
         />
         <Text size="xs" c="dimmed">
           <b>For playlist including metadata (duration, etc.):</b>
@@ -133,20 +137,7 @@ export function ImportCard({
           code={
             'yt-dlp.exe --skip-download --dump-single-json --no-warnings "PLAYLIST_URL" > playlist.json'
           }
-          styles={{
-            codeHighlight: { overflow: 'visible' },
-            pre: {
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-              borderRadius: 'var(--mantine-radius-sm)',
-              overflow: 'hidden'
-            },
-            controls: {
-              top: 'calc(-1 * var(--mantine-spacing-lg))',
-              borderRadius: 'var(--mantine-radius-sm)',
-              right: 0
-            }
-          }}
+          styles={COMMAND_STYLES}
         />
       </Stack>
     </Card>

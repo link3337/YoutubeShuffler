@@ -60,3 +60,12 @@
 .queue-item[data-drop='after'] {
   box-shadow: inset 0 -2px 0 var(--mantine-primary-color-filled);
 }
+
+.queue-card[data-compact] .queue-item {
+  padding-block: 3px;
+  margin-block: 1px;
+}
+
+.queue-card[data-compact] .queue-item-text {
+  font-size: var(--mantine-font-size-sm);
+}

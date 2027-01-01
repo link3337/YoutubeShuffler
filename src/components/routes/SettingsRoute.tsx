@@ -36,7 +36,7 @@ export default function SettingsRoute() {
   return (
     <>
       <SettingsHeader onOpenFaq={() => setFaqOpened(true)} />
-      <Stack gap="md" mt="md">
+      <Stack gap="md">
         <AppearanceCard isDarkMode={isDarkMode} onToggleTheme={onToggleTheme} />
 
         <TwitchRequestCard onConnect={connectTwitchChat} onDisconnect={disconnectTwitchChat} />

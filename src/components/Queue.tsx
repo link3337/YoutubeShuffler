@@ -17,6 +17,7 @@ import { formatDuration, formatDurationClock } from '../utils/playlist';
 import { isRequestItem } from '../utils/queue';
 import copyTextToClipboard from '../utils/util';
 import { CardTitle } from './CardTitle';
+import { useCompactQueue } from './hooks/useDisplayOptions';
 import './Queue.css';
 import QueueContextMenu from './QueueContextMenu';
 
@@ -49,6 +50,7 @@ export function Queue({
   twitchConnected,
   isDarkMode
 }: QueueProps) {
+  const [compact] = useCompactQueue();
   const [pendingPlaylistRemoval, setPendingPlaylistRemoval] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [useRegexSearch, setUseRegexSearch] = useState(false);
@@ -157,7 +159,7 @@ export function Queue({
 
   return (
     <Box className="queue-column">
-      <Card withBorder p={0} className="queue-card">
+      <Card withBorder p={0} className="queue-card" data-compact={compact || undefined}>
         <Box p="md" pb="xs">
           <Group justify="space-between" align="center" mb="xs">
             <Group gap="xs" wrap="wrap">

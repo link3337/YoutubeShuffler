@@ -88,6 +88,10 @@
       if (song.showThumbnail) {
         byId('thumbnail').src = `https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`;
       }
+      const { background = '', text = '', accent } = song.colors ?? {};
+      byId('card').style.background = background;
+      byId('card').style.color = text;
+      byId('card').style.borderLeft = accent ? `5px solid ${accent}` : '';
       byId('card').classList.add('visible');
     }, 400);
   }
