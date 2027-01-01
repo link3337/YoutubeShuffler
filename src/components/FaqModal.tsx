@@ -32,9 +32,6 @@ export function FaqModal({ opened, onClose }: FaqModalProps) {
           <List.Item>
             They open it with Import playlist .json, in the app or on the website.
           </List.Item>
-          <List.Item>
-            Or click Copy share code and send the text. They paste it into the Import card.
-          </List.Item>
         </List>
         <Divider />
         <Text fw={600}>Generate Twitch token</Text>

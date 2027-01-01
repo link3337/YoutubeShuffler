@@ -49,7 +49,6 @@ export type PlaylistShufflerOutletContext = {
   handleLoadImportedPlaylist: (id: string) => void;
   handleDeleteImportedPlaylist: (id: string) => void;
   handleExportImportedPlaylist: (id: string) => Promise<MessageState | null>;
-  handleCopyShareCode: (id: string) => Promise<MessageState>;
   handleLoadImportedPlaylists: (ids: string[]) => void;
   handleRefreshImportedPlaylist: (id: string, url?: string) => Promise<MessageState>;
   handleRenameImportedPlaylist: (id: string, nextName: string) => void;

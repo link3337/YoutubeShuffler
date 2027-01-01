@@ -10,7 +10,6 @@ type ImportedPlaylistsCardProps = {
   onRefreshPlaylist: (id: string, url?: string) => Promise<MessageState>;
   onDeletePlaylist: (id: string) => void;
   onExportPlaylist: (id: string) => Promise<MessageState | null>;
-  onCopyShareCode: (id: string) => Promise<MessageState>;
   onRenamePlaylist: (id: string, nextName: string) => void;
   onAddSong: (id: string, input: string) => Promise<{ ok: boolean; text: string }>;
   onSaveQueue: () => void;
@@ -33,7 +32,6 @@ export function ImportedPlaylistsCard({
   onRefreshPlaylist,
   onDeletePlaylist,
   onExportPlaylist,
-  onCopyShareCode,
   onRenamePlaylist,
   onAddSong,
   onSaveQueue,
@@ -93,10 +91,6 @@ export function ImportedPlaylistsCard({
   const exportPlaylist = async (id: string) => {
     const result = await onExportPlaylist(id);
     setActionResult(result && { id, ...result });
-  };
-
-  const copyShareCode = async (id: string) => {
-    setActionResult({ id, ...(await onCopyShareCode(id)) });
   };
 
   const beginEditing = (playlist: ImportedPlaylistSummary) => {
@@ -251,13 +245,6 @@ export function ImportedPlaylistsCard({
                       onClick={() => void exportPlaylist(playlist.id)}
                     >
                       Export
-                    </Button>
-                    <Button
-                      size="compact-sm"
-                      variant="light"
-                      onClick={() => void copyShareCode(playlist.id)}
-                    >
-                      Copy share code
                     </Button>
                     <Button
                       size="compact-sm"
