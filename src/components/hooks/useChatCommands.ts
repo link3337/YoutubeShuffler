@@ -5,8 +5,10 @@ import {
   SkipVotes,
   checkPermission,
   describeUpNext,
+  describeWait,
   parseChatCommand,
-  parseSongRequest
+  parseSongRequest,
+  type RequestWait
 } from '../../utils/chatCommands';
 import { extractVideoIdFromLine } from '../../utils/playlist';
 import { checkSongLength, lookUpVideo, searchSong, type FoundSong } from '../../utils/songLookup';
@@ -22,6 +24,7 @@ type UseChatCommandsArgs = {
     ignoreLimit: boolean
   ) => { accepted: boolean; reason?: string };
   removeLastRequest: (requestedBy: string) => string | null;
+  findRequestWait: (requestedBy: string) => RequestWait | null;
   nextVideo: () => void;
 };
 
@@ -54,6 +57,7 @@ function isBlacklisted(videoId: string): boolean {
 export function useChatCommands({
   queueSongRequest,
   removeLastRequest,
+  findRequestWait,
   nextVideo
 }: UseChatCommandsArgs) {
   const updateMessage = usePlaylistStore((state) => state.updateMessage);
@@ -207,7 +211,8 @@ export function useChatCommands({
         return;
       }
 
-      const { nowPlaying, queue, currentIndex } = usePlaylistStore.getState();
+      const { nowPlaying, lastPlayed, queue, currentIndex, reshuffleAtEnd } =
+        usePlaylistStore.getState();
       switch (command) {
         case 'request':
           enqueueRequest(message, argument, reply);
@@ -220,7 +225,17 @@ export function useChatCommands({
           );
           break;
         case 'queue':
-          reply(describeUpNext(queue, currentIndex));
+          reply(describeUpNext(queue, currentIndex, reshuffleAtEnd));
+          break;
+        case 'lastSong':
+          reply(
+            lastPlayed
+              ? `Last song: ${lastPlayed.title} https://youtu.be/${lastPlayed.videoId}`
+              : 'No song was played before this one.'
+          );
+          break;
+        case 'when':
+          reply(describeWait(findRequestWait(message.username)));
           break;
         case 'wrongSong': {
           const title = removeLastRequest(message.username);
@@ -258,6 +273,6 @@ export function useChatCommands({
         }
       }
     },
-    [enqueueRequest, isAllowed, nextVideo, removeLastRequest, updateMessage]
+    [enqueueRequest, findRequestWait, isAllowed, nextVideo, removeLastRequest, updateMessage]
   );
 }

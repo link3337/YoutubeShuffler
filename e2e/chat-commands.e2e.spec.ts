@@ -128,6 +128,37 @@ test('viewers see what is next and can take back their request', async ({ page }
   expect(await state()).toBe('0:aobc');
 });
 
+test('viewers can ask for the last song and for their own request', async ({ page }) => {
+  const { say, state, lastReply } = await start(page);
+  say('viewer', '!lastsong');
+  await expect.poll(lastReply).toContain('No song was played before');
+  say('other', '!sr https://youtu.be/oooo9999');
+  say('viewer', '!sr https://youtu.be/xxxx9999');
+  await expect.poll(state).toBe('0:aoxbc');
+  say('viewer', '!when');
+  await expect.poll(lastReply).toContain('xxxx9999 plays after 1 more song.');
+  say('mod', '!skip', 'moderator/1');
+  await expect.poll(state).toBe('1:aoxbc');
+  say('viewer', '!lastsong');
+  await expect.poll(lastReply).toContain('Last song: Song a https://youtu.be/aaaa1111');
+  say('other', '!when');
+  await expect.poll(lastReply).toContain('no request waiting');
+});
+
+test('the queue is shuffled again at the end when turned on', async ({ page }) => {
+  const { say, state } = await start(page);
+  await page.getByRole('link', { name: 'Home' }).click();
+  const toggle = page.getByRole('button', { name: 'Shuffle at end' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // Always picks the first element, which turns abc into bca.
+  await page.evaluate(() => (Math.random = () => 0));
+  for (const expected of ['1:abc', '2:abc', '0:bca']) {
+    say('mod', '!skip', 'moderator/1');
+    await expect.poll(state).toBe(expected);
+  }
+});
+
 test('enough votes skip the song, one per viewer', async ({ page }) => {
   const { say, state, replies } = await start(page, {
     settings: { votesToSkip: 2, commandPermissions: { voteSkip: 'everyone' } }

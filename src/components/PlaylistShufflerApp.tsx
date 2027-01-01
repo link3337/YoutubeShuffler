@@ -49,6 +49,7 @@ export type PlaylistShufflerOutletContext = {
   handleLoadImportedPlaylist: (id: string) => void;
   handleDeleteImportedPlaylist: (id: string) => void;
   handleExportImportedPlaylist: (id: string) => Promise<MessageState | null>;
+  handleCopyShareCode: (id: string) => Promise<MessageState>;
   handleLoadImportedPlaylists: (ids: string[]) => void;
   handleRefreshImportedPlaylist: (id: string, url?: string) => Promise<MessageState>;
   handleRenameImportedPlaylist: (id: string, nextName: string) => void;
@@ -90,6 +91,8 @@ export default function PlaylistShufflerApp({
   const currentIndex = usePlaylistStore(selectCurrentIndex);
   const loopCurrentSong = usePlaylistStore(selectLoopCurrentSong);
   const setLoopCurrentSong = usePlaylistStore((state) => state.setLoopCurrentSong);
+  const reshuffleAtEnd = usePlaylistStore((state) => state.reshuffleAtEnd);
+  const setReshuffleAtEnd = usePlaylistStore((state) => state.setReshuffleAtEnd);
   const status = usePlaylistStore((state) => state.status);
   const setStatus = usePlaylistStore((state) => state.setStatus);
   const message = usePlaylistStore((state) => state.message);
@@ -163,6 +166,8 @@ export default function PlaylistShufflerApp({
           onNext={player.nextVideo}
           loopCurrentSong={loopCurrentSong}
           onToggleLoopCurrentSong={() => setLoopCurrentSong(!loopCurrentSong)}
+          reshuffleAtEnd={reshuffleAtEnd}
+          onToggleReshuffleAtEnd={() => setReshuffleAtEnd(!reshuffleAtEnd)}
           isDarkMode={isDarkMode}
         />
       </Box>

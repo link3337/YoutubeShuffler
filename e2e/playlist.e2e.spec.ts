@@ -125,6 +125,29 @@ test('desktop app imports a playlist by URL', async ({ page }) => {
   });
 });
 
+test('a share code carries a playlist to someone else', async ({ page, browser }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/home');
+  await page.locator('input[type="file"][accept*=".json"]').setInputFiles(fixturePath);
+  await page.getByRole('button', { name: 'Copy share code' }).click();
+  await expect(page.getByText(/Copied share code/).first()).toBeVisible();
+  const code = await page.evaluate(() => navigator.clipboard.readText());
+
+  const context = await browser.newContext();
+  const friend = await context.newPage();
+  await friend.goto('/home');
+  const input = friend.getByRole('textbox', { name: 'Share code' });
+  const submit = friend.getByRole('button', { name: 'Import', exact: true });
+  await input.fill(code.slice(0, -10));
+  await submit.click();
+  await expect(friend.getByText(/incomplete or damaged/)).toBeVisible();
+  await input.fill(code);
+  await submit.click();
+  await expect(friend.getByText('shared', { exact: true })).toBeVisible();
+  await expect(friend.getByRole('button', { name: /^4\./ })).toBeVisible();
+  await context.close();
+});
+
 test('website does not offer import by URL', async ({ page }) => {
   await page.goto('/home');
   await expect(page.getByRole('button', { name: 'Open Manual Input' })).toBeVisible();

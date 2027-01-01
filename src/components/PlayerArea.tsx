@@ -1,5 +1,6 @@
 import { Box, Button, Group, Text } from '@mantine/core';
 import {
+  IconArrowsShuffle,
   IconLink,
   IconPlayerSkipBack,
   IconPlayerSkipForward,
@@ -20,6 +21,8 @@ type PlayerAreaProps = {
   onNext: () => void;
   loopCurrentSong: boolean;
   onToggleLoopCurrentSong: () => void;
+  reshuffleAtEnd: boolean;
+  onToggleReshuffleAtEnd: () => void;
 };
 
 export function PlayerArea({
@@ -30,7 +33,9 @@ export function PlayerArea({
   onPrev,
   onNext,
   loopCurrentSong,
-  onToggleLoopCurrentSong
+  onToggleLoopCurrentSong,
+  reshuffleAtEnd,
+  onToggleReshuffleAtEnd
 }: PlayerAreaProps) {
   const [copied, setCopied] = useState(false);
 
@@ -66,6 +71,14 @@ export function PlayerArea({
           aria-label="Toggle loop"
         >
           <IconRepeat size={16} style={{ marginRight: 8 }} /> Loop
+        </Button>
+        <Button
+          variant={reshuffleAtEnd ? 'filled' : 'default'}
+          onClick={onToggleReshuffleAtEnd}
+          aria-pressed={reshuffleAtEnd}
+          title="Play the queue in a new order each time it ends"
+        >
+          <IconArrowsShuffle size={16} style={{ marginRight: 8 }} /> Shuffle at end
         </Button>
         <Button onClick={handleCopyLink} disabled={!nowPlaying?.videoId} aria-label="Copy link">
           {copied ? (

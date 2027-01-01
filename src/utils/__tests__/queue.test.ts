@@ -10,7 +10,9 @@ import {
   insertRequest,
   removeFromQueue,
   renameRequest,
-  selectPlayableItems
+  secondsUntil,
+  selectPlayableItems,
+  shuffleNextRound
 } from '../queue';
 
 const songs = (...ids: string[]): VideoItem[] =>
@@ -179,5 +181,38 @@ describe('PendingRequests.findLastWaiting', () => {
     expect(pending.findLastWaiting(queue, 0, 'kim')).toBe(1);
     expect(pending.findLastWaiting(queue, 1, 'kim')).toBe(0);
     expect(pending.findLastWaiting(queue, 0, 'someone')).toBe(-1);
+  });
+});
+
+describe('PendingRequests.findNextWaitingOffset', () => {
+  it('counts from the current song, wrapping around', () => {
+    const queue = [request('a', 'Kim'), ...songs('b', 'c'), request('d', 'Kim')];
+    const pending = new PendingRequests();
+    expect(pending.findNextWaitingOffset(queue, 1, 'kim')).toBe(2);
+    pending.settle(queue[3]);
+    expect(pending.findNextWaitingOffset(queue, 1, 'kim')).toBe(3);
+    expect(pending.findNextWaitingOffset(queue, 0, 'kim')).toBe(-1);
+  });
+});
+
+describe('secondsUntil', () => {
+  it('adds up the songs in between, unless a length is unknown', () => {
+    const queue = [100, 60, undefined, 30].map((durationSeconds) => ({ durationSeconds }));
+    expect(secondsUntil(queue, 0, 1, 40)).toBe(60);
+    expect(secondsUntil(queue, 0, 2, 40)).toBe(120);
+    expect(secondsUntil(queue, 0, 3, 40)).toBeNull();
+    expect(secondsUntil(queue, 3, 2, 0)).toBe(130);
+  });
+});
+
+describe('shuffleNextRound', () => {
+  it('keeps every song and never repeats the last one right away', () => {
+    const queue = songs('a', 'b', 'c');
+    for (let run = 0; run < 50; run += 1) {
+      const next = shuffleNextRound(queue, 2);
+      expect(next[0].videoId).not.toBe('c');
+      expect([...ids(next)].sort().join('')).toBe('abc');
+    }
+    expect(shuffleNextRound(songs('a'), 0)).toHaveLength(1);
   });
 });

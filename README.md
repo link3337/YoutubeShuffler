@@ -18,6 +18,12 @@ In the desktop app, click **Refresh** on a saved playlist to add the songs that 
 
 Click **Export** on a saved playlist and send the file. Others load it with **Import playlist .json**, in the desktop app or on the website. Files from **Export queue JSON** work too.
 
+Or click **Copy share code** and send the text. Others paste it into the **Import** card. The code holds the whole playlist, so it gets long: for big playlists, send the file instead.
+
+## Shuffle at end
+
+Turn on **Shuffle at end** below the player to get a new order each time the queue ends, instead of repeating the same one.
+
 ## download [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation)
 
 For a faster export that only lists playlist entries, you can use `--flat-playlist`:
@@ -91,7 +97,9 @@ Under **Settings** > **Chat commands**, choose who can use each command: everyon
 | `!sr`, `!songrequest` | Request a song | Everyone |
 | `!wrongsong` | Take back your own last request | Everyone |
 | `!currentsong` | Show the current song | Everyone |
+| `!lastsong` | Show the song before this one | Everyone |
 | `!queue` | Show the next songs | Everyone |
+| `!when` | Show when your own next request plays | Everyone |
 | `!voteskip` | Skip once enough viewers have voted | Off |
 | `!skip` | Skip right away | Moderators |
 

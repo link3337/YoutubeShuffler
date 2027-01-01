@@ -7,7 +7,9 @@ const COMMANDS: Array<{ command: ChatCommand; label: string; description: string
   { command: 'request', label: '!sr / !songrequest', description: 'Request a song' },
   { command: 'wrongSong', label: '!wrongsong', description: 'Take back your own last request' },
   { command: 'currentSong', label: '!currentsong', description: 'Show the current song' },
+  { command: 'lastSong', label: '!lastsong', description: 'Show the song before this one' },
   { command: 'queue', label: '!queue', description: 'Show the next songs' },
+  { command: 'when', label: '!when', description: 'Show when your own next request plays' },
   { command: 'voteSkip', label: '!voteskip', description: 'Vote to skip the current song' },
   { command: 'skip', label: '!skip', description: 'Skip the current song right away' }
 ];

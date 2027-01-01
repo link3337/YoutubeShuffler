@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { selectQueue, usePlaylistStore } from '../../stores/playlistStore';
 import { useTwitchStore } from '../../stores/twitchStore';
 import type { MessageState, VideoItem } from '../../types';
+import type { RequestWait } from '../../utils/chatCommands';
 import { exportJson } from '../../utils/exportJson';
 import { fetchYouTubeVideoTitle, fisherYatesShuffle } from '../../utils/playlist';
 import {
@@ -16,7 +17,9 @@ import {
   parseRequestTitle,
   removeFromQueue,
   renameRequest,
-  selectPlayableItems
+  secondsUntil,
+  selectPlayableItems,
+  shuffleNextRound
 } from '../../utils/queue';
 import type { SongRequest } from './useChatCommands';
 import { useScreenWakeLock } from './useScreenWakeLock';
@@ -26,6 +29,7 @@ type YTPlayerInstance = {
   playVideo?: () => void;
   pauseVideo?: () => void;
   getPlayerState?: () => number;
+  getCurrentTime?: () => number;
 };
 
 type YTPlayerReadyEvent = {
@@ -136,7 +140,7 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
 
   const playAdjacent = useCallback(
     (direction: 1 | -1) => {
-      const { queue: currentQueue, currentIndex } = usePlaylistStore.getState();
+      const { queue: currentQueue, currentIndex, reshuffleAtEnd } = usePlaylistStore.getState();
       if (!currentQueue.length) {
         return;
       }
@@ -151,9 +155,19 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
         updateMessage('No playable videos available in queue.');
         return;
       }
+
+      const startsNextRound = direction === 1 && index <= currentIndex;
+      if (reshuffleAtEnd && startsNextRound) {
+        const nextRound = shuffleNextRound(currentQueue, currentIndex);
+        const first = findAdjacentPlayableIndex(nextRound, -1, 1, failedVideoIdsRef.current);
+        setQueue(nextRound);
+        setCurrentIndex(first);
+        playIndex(first);
+        return;
+      }
       playIndex(index);
     },
-    [playIndex, updateMessage]
+    [playIndex, setCurrentIndex, setQueue, updateMessage]
   );
 
   const nextVideo = useCallback(() => playAdjacent(1), [playAdjacent]);
@@ -400,6 +414,31 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     [removeIndices]
   );
 
+  const findRequestWait = useCallback((requestedBy: string): RequestWait | null => {
+    const { queue: currentQueue, currentIndex, reshuffleAtEnd } = usePlaylistStore.getState();
+    const offset = pendingRequestsRef.current.findNextWaitingOffset(
+      currentQueue,
+      currentIndex,
+      requestedBy
+    );
+    if (offset < 0) {
+      return null;
+    }
+
+    const index = (currentIndex + offset) % currentQueue.length;
+    return {
+      title: parseRequestTitle(currentQueue[index]).title,
+      songsBefore: offset - 1,
+      seconds: secondsUntil(
+        currentQueue,
+        currentIndex,
+        offset,
+        playerRef.current?.getCurrentTime?.() ?? 0
+      ),
+      afterReshuffle: reshuffleAtEnd && index < currentIndex
+    };
+  }, []);
+
   const removeAllRequestedSongs = useCallback(() => {
     const currentQueue = usePlaylistStore.getState().queue;
     if (!currentQueue.length) {
@@ -551,6 +590,7 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     addToQueue,
     queueSongRequest,
     removeLastRequest,
+    findRequestWait,
     moveQueueItem,
     playItemNext,
     removeQueueItem,

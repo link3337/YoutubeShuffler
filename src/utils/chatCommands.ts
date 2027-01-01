@@ -1,5 +1,5 @@
 import type { VideoItem } from '../types';
-import { extractVideoIdFromLine } from './playlist';
+import { extractVideoIdFromLine, formatDuration } from './playlist';
 import { parseRequestTitle } from './queue';
 
 /** From least to most trusted. Each role may also do everything the roles before it may. */
@@ -11,7 +11,9 @@ export type Permission = ChatRole | 'off';
 const COMMAND_NAMES = {
   request: ['sr', 'songrequest'],
   currentSong: ['currentsong'],
+  lastSong: ['lastsong'],
   queue: ['queue'],
+  when: ['when'],
   wrongSong: ['wrongsong'],
   voteSkip: ['voteskip'],
   skip: ['skip']
@@ -22,7 +24,9 @@ export type ChatCommand = keyof typeof COMMAND_NAMES;
 export const DEFAULT_PERMISSIONS: Record<ChatCommand, Permission> = {
   request: 'everyone',
   currentSong: 'everyone',
+  lastSong: 'everyone',
   queue: 'everyone',
+  when: 'everyone',
   wrongSong: 'everyone',
   voteSkip: 'off',
   skip: 'moderator'
@@ -73,10 +77,18 @@ export function parseSongRequest(input: string): { videoId: string } | { query: 
 
 const UP_NEXT_COUNT = 3;
 
-export function describeUpNext(queue: VideoItem[], currentIndex: number): string {
-  const count = Math.min(UP_NEXT_COUNT, queue.length - 1);
+export function describeUpNext(
+  queue: VideoItem[],
+  currentIndex: number,
+  reshuffleAtEnd = false
+): string {
+  // The order after the last song is not known yet when the queue is shuffled again.
+  const known = reshuffleAtEnd ? queue.length - 1 - Math.max(currentIndex, 0) : queue.length - 1;
+  const count = Math.min(UP_NEXT_COUNT, known);
   if (count < 1) {
-    return 'Nothing is up next.';
+    return queue.length > 1
+      ? 'The queue is shuffled again after this song.'
+      : 'Nothing is up next.';
   }
 
   const songs = Array.from({ length: count }, (_, offset) => {
@@ -86,6 +98,29 @@ export function describeUpNext(queue: VideoItem[], currentIndex: number): string
     return `${offset + 1}. ${shortTitle}${requestedBy ? ` (${requestedBy})` : ''}`;
   });
   return `Up next: ${songs.join(' | ')}`;
+}
+
+export type RequestWait = {
+  title: string;
+  songsBefore: number;
+  /** Null when a song before it has no known length. */
+  seconds: number | null;
+  afterReshuffle: boolean;
+};
+
+export function describeWait(wait: RequestWait | null): string {
+  if (!wait) {
+    return 'you have no request waiting in the queue.';
+  }
+  if (wait.afterReshuffle) {
+    return `${wait.title} plays after the queue is shuffled again.`;
+  }
+
+  const position =
+    wait.songsBefore === 0
+      ? 'is next'
+      : `plays after ${wait.songsBefore} more song${wait.songsBefore === 1 ? '' : 's'}`;
+  return `${wait.title} ${position}${wait.seconds === null ? '' : `, in about ${formatDuration(wait.seconds)}`}.`;
 }
 
 /** Collects votes to skip one song. Another song starts from zero. */

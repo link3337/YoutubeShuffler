@@ -31,6 +31,7 @@ export default function HomeRoute() {
     handleLoadImportedPlaylist,
     handleDeleteImportedPlaylist,
     handleExportImportedPlaylist,
+    handleCopyShareCode,
     handleLoadImportedPlaylists,
     handleRefreshImportedPlaylist,
     handleRenameImportedPlaylist,
@@ -47,8 +48,8 @@ export default function HomeRoute() {
           hasQueue={queue.length > 0}
           onImportYtdlp={handleImportYtdlp}
           onImportHtml={handleImportHtml}
-          // yt-dlp only runs in the desktop app.
-          onImportUrl={isWebNowPlayingMode ? undefined : handleImportUrl}
+          canImportUrl={!isWebNowPlayingMode}
+          onImportUrl={handleImportUrl}
           onReshuffle={reshuffleKeepCurrent}
           onExportQueue={handleExportQueue}
           onOpenManualInput={() => setManualModalOpened(true)}
@@ -60,6 +61,7 @@ export default function HomeRoute() {
           onLoadPlaylist={handleLoadImportedPlaylist}
           onDeletePlaylist={handleDeleteImportedPlaylist}
           onExportPlaylist={handleExportImportedPlaylist}
+          onCopyShareCode={handleCopyShareCode}
           onLoadPlaylists={handleLoadImportedPlaylists}
           onRefreshPlaylist={handleRefreshImportedPlaylist}
           onRenamePlaylist={handleRenameImportedPlaylist}

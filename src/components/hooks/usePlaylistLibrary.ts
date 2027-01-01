@@ -25,7 +25,12 @@ import {
   uniqueBy
 } from '../../utils/playlist';
 import { collectVideoIds } from '../../utils/queue';
-import { safeInvoke } from '../../utils/tauri';
+import { createShareCode, isShareCode, readShareCode } from '../../utils/shareCode';
+import { isTauriRuntime, safeInvoke } from '../../utils/tauri';
+import copyTextToClipboard from '../../utils/util';
+
+// Discord's limit for one message.
+const LONG_SHARE_CODE = 2000;
 
 type UsePlaylistLibraryArgs = {
   setQueueAndPlay: (items: VideoItem[], sourceLabel: string) => void;
@@ -140,9 +145,26 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
 
   const handleImportUrl = useCallback(
     async (input: string): Promise<boolean> => {
+      if (isShareCode(input)) {
+        try {
+          updateMessage('');
+          await importPlaylistJson(await readShareCode(input), 'Shared playlist');
+          return true;
+        } catch (error) {
+          updateMessage(error instanceof Error ? error.message : String(error));
+          return false;
+        }
+      }
+      if (!isTauriRuntime()) {
+        updateMessage('Paste a share code. It starts with "ytpl1:".');
+        return false;
+      }
+
       const playlistId = extractPlaylistId(input);
       if (!playlistId) {
-        updateMessage('Paste a YouTube playlist URL (it contains "list=") or a playlist ID.');
+        updateMessage(
+          'Paste a YouTube playlist URL (it contains "list="), a playlist ID or a share code.'
+        );
         return false;
       }
 
@@ -340,6 +362,35 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
       if (result) {
         updateMessage(result.text, result.ok);
       }
+      return result;
+    },
+    [updateMessage]
+  );
+
+  const handleCopyShareCode = useCallback(
+    async (id: string): Promise<MessageState> => {
+      let result: MessageState;
+      try {
+        const saved = await getImportedPlaylist(id);
+        if (!saved) {
+          throw new Error('Saved playlist not found.');
+        }
+
+        const code = await createShareCode(saved.name, saved.items);
+        if (!(await copyTextToClipboard(code))) {
+          throw new Error('The clipboard is not available.');
+        }
+        result = {
+          ok: true,
+          text:
+            code.length > LONG_SHARE_CODE
+              ? `Copied share code (${code.length} characters). If that is too long for your chat app, use Export and send the file.`
+              : 'Copied share code.'
+        };
+      } catch (error) {
+        result = { ok: false, text: `Could not copy share code: ${String(error)}` };
+      }
+      updateMessage(result.text, result.ok);
       return result;
     },
     [updateMessage]
@@ -560,6 +611,7 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
     handleRefreshImportedPlaylist,
     handleDeleteImportedPlaylist,
     handleExportImportedPlaylist,
+    handleCopyShareCode,
     handleRenameImportedPlaylist,
     handleAddSongToImportedPlaylist,
     handleSaveQueueAsPlaylist

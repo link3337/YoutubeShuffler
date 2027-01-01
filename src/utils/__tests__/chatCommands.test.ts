@@ -3,6 +3,7 @@ import {
   SkipVotes,
   checkPermission,
   describeUpNext,
+  describeWait,
   parseChatCommand,
   parseSongRequest
 } from '../chatCommands';
@@ -44,6 +45,22 @@ describe('chat commands', () => {
     expect(describeUpNext(queue, 0)).toBe('Up next: 1. B (Kim) | 2. C');
     expect(describeUpNext(queue, 2)).toBe('Up next: 1. A | 2. B (Kim)');
     expect(describeUpNext([{ title: 'A' }], 0)).toBe('Nothing is up next.');
+  });
+
+  it('does not promise an order that is about to be shuffled', () => {
+    const queue = [{ title: 'A' }, { title: 'B' }, { title: 'C' }];
+    expect(describeUpNext(queue, 1, true)).toBe('Up next: 1. C');
+    expect(describeUpNext(queue, 2, true)).toContain('shuffled again');
+  });
+
+  it('describes when a request plays', () => {
+    const wait = { title: 'B', songsBefore: 0, seconds: null, afterReshuffle: false };
+    expect(describeWait(wait)).toBe('B is next.');
+    expect(describeWait({ ...wait, songsBefore: 2, seconds: 125 })).toBe(
+      'B plays after 2 more songs, in about 2m 5s.'
+    );
+    expect(describeWait({ ...wait, afterReshuffle: true })).toContain('shuffled again');
+    expect(describeWait(null)).toContain('no request waiting');
   });
 
   it('counts one vote per viewer and song', () => {

@@ -14,9 +14,11 @@ const NOW_PLAYING_TEMPLATE_STORAGE_KEY = 'ytpl_now_playing_template';
 const LOOP_CURRENT_SONG_STORAGE_KEY = 'ytpl_loop_current_song';
 const DEFAULT_NOW_PLAYING_TEMPLATE = '<title>';
 
-const readLoopCurrentSongPreference = (): boolean => {
+const RESHUFFLE_AT_END_STORAGE_KEY = 'ytpl_reshuffle_at_end';
+
+const readFlag = (key: string): boolean => {
   try {
-    return localStorage.getItem(LOOP_CURRENT_SONG_STORAGE_KEY) === 'true';
+    return localStorage.getItem(key) === 'true';
   } catch {
     return false;
   }
@@ -27,15 +29,18 @@ type PlaylistStoreState = {
   queue: VideoItem[];
   currentIndex: number;
   loopCurrentSong: boolean;
+  reshuffleAtEnd: boolean;
   status: string;
   message: MessageState | null;
   nowPlaying: NowPlaying;
+  lastPlayed: NowPlaying | null;
   nowPlayingFolder: string;
   nowPlayingTemplate: string;
   setManualInput: (value: string) => void;
   setQueue: (value: VideoItem[]) => void;
   setCurrentIndex: (value: number) => void;
   setLoopCurrentSong: (value: boolean) => void;
+  setReshuffleAtEnd: (value: boolean) => void;
   setStatus: (value: string) => void;
   updateMessage: (text: string, ok?: boolean) => void;
   setNowPlaying: (value: NowPlaying) => void;
@@ -53,14 +58,25 @@ type PlaylistStoreState = {
   resetPlaylistState: () => void;
 };
 
+/** Playing the same song again does not make it the last one. */
+const changeNowPlaying = (
+  { nowPlaying, lastPlayed }: Pick<PlaylistStoreState, 'nowPlaying' | 'lastPlayed'>,
+  next: NowPlaying
+) => ({
+  nowPlaying: next,
+  lastPlayed: nowPlaying.videoId && nowPlaying.videoId !== next.videoId ? nowPlaying : lastPlayed
+});
+
 export const usePlaylistStore = create<PlaylistStoreState>()((set) => ({
   manualInput: '',
   queue: [],
   currentIndex: -1,
-  loopCurrentSong: readLoopCurrentSongPreference(),
+  loopCurrentSong: readFlag(LOOP_CURRENT_SONG_STORAGE_KEY),
+  reshuffleAtEnd: readFlag(RESHUFFLE_AT_END_STORAGE_KEY),
   status: '',
   message: null,
   nowPlaying: DEFAULT_NOW_PLAYING,
+  lastPlayed: null,
   nowPlayingFolder: '',
   nowPlayingTemplate: DEFAULT_NOW_PLAYING_TEMPLATE,
   setManualInput: (value) => set({ manualInput: value }),
@@ -74,9 +90,17 @@ export const usePlaylistStore = create<PlaylistStoreState>()((set) => ({
       // Ignore localStorage failures.
     }
   },
+  setReshuffleAtEnd: (value) => {
+    set({ reshuffleAtEnd: value });
+    try {
+      localStorage.setItem(RESHUFFLE_AT_END_STORAGE_KEY, String(value));
+    } catch {
+      // Ignore localStorage failures.
+    }
+  },
   setStatus: (value) => set({ status: value }),
   updateMessage: (text, ok = false) => set({ message: text ? { text, ok } : null }),
-  setNowPlaying: (value) => set({ nowPlaying: value }),
+  setNowPlaying: (value) => set((state) => changeNowPlaying(state, value)),
   setNowPlayingFolder: (value) => set({ nowPlayingFolder: value }),
   setNowPlayingTemplate: (value) => set({ nowPlayingTemplate: value }),
   initializeNowPlayingFolder: () => {
@@ -187,15 +211,15 @@ export const usePlaylistStore = create<PlaylistStoreState>()((set) => ({
         // Ignore localStorage failures.
       }
 
-      set({
+      set((state) => ({
         manualInput: '',
         queue: [],
         currentIndex: -1,
         loopCurrentSong: false,
         status: '',
         message: null,
-        nowPlaying: DEFAULT_NOW_PLAYING
-      });
+        ...changeNowPlaying(state, DEFAULT_NOW_PLAYING)
+      }));
     })()
 }));
 

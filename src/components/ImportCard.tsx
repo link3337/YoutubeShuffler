@@ -8,7 +8,9 @@ type ImportCardProps = {
   hasQueue: boolean;
   onImportYtdlp: () => void;
   onImportHtml: () => void;
-  onImportUrl?: (input: string) => Promise<boolean>;
+  /** yt-dlp only runs in the desktop app; the website takes share codes only. */
+  canImportUrl: boolean;
+  onImportUrl: (input: string) => Promise<boolean>;
   onReshuffle: () => void;
   onExportQueue: () => Promise<MessageState | null>;
   onOpenManualInput: () => void;
@@ -19,6 +21,7 @@ export function ImportCard({
   hasQueue,
   onImportYtdlp,
   onImportHtml,
+  canImportUrl,
   onImportUrl,
   onReshuffle,
   onExportQueue,
@@ -30,7 +33,7 @@ export function ImportCard({
 
   const handleUrlSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!onImportUrl || isImportingUrl) {
+    if (isImportingUrl) {
       return;
     }
 
@@ -48,23 +51,21 @@ export function ImportCard({
           Import
         </Text>
 
-        {onImportUrl && (
-          <form onSubmit={handleUrlSubmit}>
-            <Group gap="xs" align="flex-end" wrap="nowrap">
-              <TextInput
-                label="YouTube playlist URL"
-                placeholder="https://www.youtube.com/playlist?list=..."
-                value={url}
-                onChange={(event) => setUrl(event.currentTarget.value)}
-                disabled={isImportingUrl}
-                flex={1}
-              />
-              <Button type="submit" loading={isImportingUrl} disabled={!url.trim()}>
-                Import
-              </Button>
-            </Group>
-          </form>
-        )}
+        <form onSubmit={handleUrlSubmit}>
+          <Group gap="xs" align="flex-end" wrap="nowrap">
+            <TextInput
+              label={canImportUrl ? 'YouTube playlist URL or share code' : 'Share code'}
+              placeholder={canImportUrl ? 'https://www.youtube.com/playlist?list=...' : 'ytpl1:...'}
+              value={url}
+              onChange={(event) => setUrl(event.currentTarget.value)}
+              disabled={isImportingUrl}
+              flex={1}
+            />
+            <Button type="submit" loading={isImportingUrl} disabled={!url.trim()}>
+              Import
+            </Button>
+          </Group>
+        </form>
 
         <Group gap="xs" wrap="wrap">
           <Button variant="light" onClick={onImportYtdlp}>

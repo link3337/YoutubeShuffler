@@ -1,5 +1,5 @@
 import type { VideoItem } from '../types';
-import { isPrivateVideoTitle, uniqueBy } from './playlist';
+import { fisherYatesShuffle, isPrivateVideoTitle, uniqueBy } from './playlist';
 
 const REQUEST_TITLE_PATTERN = /^\[Request by ([^\]]+)\]\s+/i;
 
@@ -65,6 +65,32 @@ export function findAdjacentPlayableIndex(
   }
 
   return -1;
+}
+
+/** A new order for the next round that does not start with the song that just played. */
+export function shuffleNextRound(queue: VideoItem[], currentIndex: number): VideoItem[] {
+  const shuffled = fisherYatesShuffle([...queue]);
+  return shuffled.length > 1 && shuffled[0] === queue[currentIndex]
+    ? [...shuffled.slice(1), shuffled[0]]
+    : shuffled;
+}
+
+/** Seconds until the song `offset` places after the current one, or null when unknown. */
+export function secondsUntil(
+  queue: VideoItem[],
+  currentIndex: number,
+  offset: number,
+  elapsedSeconds: number
+): number | null {
+  let total = -elapsedSeconds;
+  for (let step = 0; step < offset; step += 1) {
+    const duration = queue[(currentIndex + step) % queue.length]?.durationSeconds;
+    if (!duration) {
+      return null;
+    }
+    total += duration;
+  }
+  return Math.max(0, total);
 }
 
 function insertAt(queue: VideoItem[], index: number, items: VideoItem[]): VideoItem[] {
@@ -181,12 +207,25 @@ export class PendingRequests {
 
   /** Finds the last song this chatter requested that has not been played yet, or -1. */
   findLastWaiting(queue: VideoItem[], currentIndex: number, requestedBy: string): number {
-    const key = toRequesterKey(requestedBy);
     return queue.findLastIndex(
-      (item, index) =>
-        index !== currentIndex &&
-        toRequesterKey(parseRequestTitle(item).requestedBy) === key &&
-        !this.settledVideoIds.has(item.videoId ?? '')
+      (item, index) => index !== currentIndex && this.isWaiting(item, requestedBy)
+    );
+  }
+
+  /** How many places after the current song this chatter's next request plays, or -1. */
+  findNextWaitingOffset(queue: VideoItem[], currentIndex: number, requestedBy: string): number {
+    for (let offset = 1; offset < queue.length; offset += 1) {
+      if (this.isWaiting(queue[(currentIndex + offset) % queue.length], requestedBy)) {
+        return offset;
+      }
+    }
+    return -1;
+  }
+
+  private isWaiting(item: VideoItem, requestedBy: string): boolean {
+    return (
+      toRequesterKey(parseRequestTitle(item).requestedBy) === toRequesterKey(requestedBy) &&
+      !this.settledVideoIds.has(item.videoId ?? '')
     );
   }
 

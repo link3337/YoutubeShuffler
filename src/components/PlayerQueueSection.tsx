@@ -25,6 +25,8 @@ type PlayerQueueSectionProps = {
   onNext: () => void;
   loopCurrentSong: boolean;
   onToggleLoopCurrentSong: () => void;
+  reshuffleAtEnd: boolean;
+  onToggleReshuffleAtEnd: () => void;
   isDarkMode?: boolean;
 };
 
@@ -46,6 +48,8 @@ export function PlayerQueueSection({
   onNext,
   loopCurrentSong,
   onToggleLoopCurrentSong,
+  reshuffleAtEnd,
+  onToggleReshuffleAtEnd,
   isDarkMode
 }: PlayerQueueSectionProps) {
   return (
@@ -59,6 +63,8 @@ export function PlayerQueueSection({
         onNext={onNext}
         loopCurrentSong={loopCurrentSong}
         onToggleLoopCurrentSong={onToggleLoopCurrentSong}
+        reshuffleAtEnd={reshuffleAtEnd}
+        onToggleReshuffleAtEnd={onToggleReshuffleAtEnd}
       />
 
       <Queue
