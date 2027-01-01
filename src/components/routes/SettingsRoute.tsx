@@ -1,6 +1,7 @@
-import { Stack, Switch, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
+import { AppearanceCard } from '../AppearanceCard';
 import { FaqModal } from '../FaqModal';
 import { NowPlayingOutputCard } from '../NowPlayingOutputCard';
 import { OverlayCard } from '../OverlayCard';
@@ -36,15 +37,7 @@ export default function SettingsRoute() {
     <>
       <SettingsHeader onOpenFaq={() => setFaqOpened(true)} />
       <Stack gap="md" mt="md">
-        <Switch
-          size="md"
-          label={isDarkMode ? 'Dark mode' : 'Light mode'}
-          checked={isDarkMode}
-          onChange={(event) => onToggleTheme(event.currentTarget.checked)}
-          onLabel="🌙"
-          offLabel="☀️"
-          className="theme-switch"
-        />
+        <AppearanceCard isDarkMode={isDarkMode} onToggleTheme={onToggleTheme} />
 
         <TwitchRequestCard onConnect={connectTwitchChat} onDisconnect={disconnectTwitchChat} />
 

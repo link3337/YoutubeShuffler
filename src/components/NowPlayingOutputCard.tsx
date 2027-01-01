@@ -1,4 +1,6 @@
 import { Button, Card, Code, Group, Stack, Text, TextInput } from '@mantine/core';
+import { IconFileMusic } from '@tabler/icons-react';
+import { CardTitle } from './CardTitle';
 
 type NowPlayingOutputCardProps = {
   nowPlayingFolder: string;
@@ -26,11 +28,9 @@ export function NowPlayingOutputCard({
   onReauthorizeWebNowPlayingFile
 }: NowPlayingOutputCardProps) {
   return (
-    <Card withBorder radius="md" mt="md">
-      <Stack gap={6}>
-        <Text size="xs" c="dimmed" fw={500}>
-          Now Playing Output
-        </Text>
+    <Card withBorder>
+      <Stack gap="sm">
+        <CardTitle icon={IconFileMusic}>Now Playing Output</CardTitle>
         <Group gap="xs" wrap="wrap">
           <Button variant="default" onClick={onChooseNowPlayingFolder}>
             {isWebNowPlayingMode ? 'Choose local output file' : 'Choose now playing folder'}

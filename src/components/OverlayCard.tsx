@@ -1,7 +1,9 @@
 import { Button, Card, Code, Group, Stack, Switch, Text } from '@mantine/core';
+import { IconScreenShare } from '@tabler/icons-react';
 import { useState } from 'react';
 import copyTextToClipboard from '../utils/util';
 import type { OverlayOptions } from './hooks/useOverlay';
+import { CardTitle } from './CardTitle';
 
 type OverlayCardProps = {
   overlayPath: string;
@@ -19,11 +21,9 @@ export function OverlayCard({ overlayPath, options, onOptionsChange }: OverlayCa
   const [copied, setCopied] = useState(false);
 
   return (
-    <Card withBorder radius="md">
+    <Card withBorder>
       <Stack gap="sm">
-        <Text size="xs" c="dimmed" fw={500}>
-          OBS overlay
-        </Text>
+        <CardTitle icon={IconScreenShare}>OBS overlay</CardTitle>
         <Text size="sm">
           Shows the current song, its artist and thumbnail, and who requested it. In OBS, add a{' '}
           <b>Browser</b> source, tick <b>Local file</b> and choose this file. A size of 600 × 120

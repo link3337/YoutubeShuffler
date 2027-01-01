@@ -1,4 +1,4 @@
-import { Card, Text } from '@mantine/core';
+import { Badge, Card, Group, Text } from '@mantine/core';
 import './PlayerArea.css';
 
 type NowPlayingCardProps = {
@@ -15,19 +15,23 @@ export function NowPlayingCard({
   queueLength
 }: NowPlayingCardProps) {
   return (
-    <Card withBorder radius="md" className="now-playing-card">
-      <Text size="sm">
-        Now playing: <b>{title || '(nothing)'}</b>
+    <Card withBorder className="now-playing-card">
+      <Text size="sm" className="now-playing-label">
+        Now playing: <b className="now-playing-title">{title || '(nothing)'}</b>
       </Text>
-      <Text c="dimmed" size="xs" mt={6}>
-        {videoId ? `Video ID: ${videoId}` : ''}
-      </Text>
-      {typeof positionInQueue === 'number' && (
-        <Text size="xs" mt={6}>
-          Position in queue: <b>{positionInQueue}</b>
-          {typeof queueLength === 'number' ? ` of ${queueLength}` : ''}
-        </Text>
-      )}
+      <Group gap="xs" mt={8}>
+        {typeof positionInQueue === 'number' && (
+          <Badge variant="light" tt="none">
+            {positionInQueue}
+            {typeof queueLength === 'number' ? ` of ${queueLength}` : ''}
+          </Badge>
+        )}
+        {videoId && (
+          <Text c="dimmed" size="xs">
+            Video ID: {videoId}
+          </Text>
+        )}
+      </Group>
     </Card>
   );
 }

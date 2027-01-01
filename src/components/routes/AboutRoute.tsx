@@ -6,7 +6,7 @@ const TESTERS = ['Homura', 'Bret'];
 
 export default function AboutRoute() {
   return (
-    <Paper withBorder radius="xl" p="lg" className="panel">
+    <Paper withBorder radius="lg" p="lg" className="panel">
       <Stack gap="sm">
         <Title order={1} mb={6} className="title">
           About

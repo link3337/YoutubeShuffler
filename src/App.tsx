@@ -37,7 +37,7 @@ function App() {
     <>
       {isMobile ? (
         <Container size="xl" py="sm" px="xs" className="app app-mobile">
-          <Paper withBorder radius="xl" p="md" className="panel mobile-shell-header">
+          <Paper withBorder radius="lg" p="sm" mb="sm" className="panel mobile-shell-header">
             <Group justify="space-between" align="center" wrap="nowrap">
               <Group gap="sm" wrap="nowrap">
                 <Burger
@@ -46,6 +46,7 @@ function App() {
                   size="sm"
                   aria-label="Toggle navigation"
                 />
+                <img src="/app-icon.png" alt="" width={28} height={28} />
                 <Text fw={700}>Playlist Shuffler</Text>
               </Group>
             </Group>
@@ -108,6 +109,7 @@ function App() {
                   size="sm"
                   aria-label="Toggle navigation"
                 />
+                <img src="/app-icon.png" alt="" width={32} height={32} />
                 <Text fw={700} visibleFrom="sm">
                   YouTube Playlist Shuffler
                 </Text>

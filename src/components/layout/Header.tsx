@@ -2,16 +2,16 @@ import { Group, Paper, Text, Title } from '@mantine/core';
 
 export default function Header() {
   return (
-    <Paper withBorder radius="xl" p="lg" className="panel">
-      <Group justify="space-between" align="flex-start" gap="md" wrap="wrap">
+    <Paper withBorder radius="lg" p="lg" className="panel hero">
+      <Group gap="lg" wrap="nowrap">
+        <img src="/app-icon.png" alt="" width={72} height={72} className="hero-icon" />
         <div>
-          <Title order={1} mb={6} className="title">
-            YouTube Playlist Shuffler
+          <Title order={1} mb={4} className="title">
+            Shuffle your playlists
           </Title>
           <Text c="dimmed">
-            Import <b>yt-dlp</b> playlist dumps (recommended), YouTube playlist page source HTML
-            (best-effort), paste video IDs manually, or add requests from Twitch chat. Then shuffle
-            + autoplay locally.
+            Import a playlist, paste video IDs, or take song requests from Twitch chat. Then shuffle
+            and let it play.
           </Text>
         </div>
       </Group>

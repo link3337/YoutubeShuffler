@@ -1,7 +1,9 @@
 import { Card, NumberInput, Select, SimpleGrid, Stack, Switch, Text } from '@mantine/core';
+import { IconMessage } from '@tabler/icons-react';
 import { resolvePermission, useTwitchStore } from '../stores/twitchStore';
 import type { ChatCommand, ChatRole, Permission } from '../utils/chatCommands';
 import { isTauriRuntime } from '../utils/tauri';
+import { CardTitle } from './CardTitle';
 
 const COMMANDS: Array<{ command: ChatCommand; label: string; description: string }> = [
   { command: 'request', label: '!sr / !songrequest', description: 'Request a song' },
@@ -64,11 +66,9 @@ export function TwitchCommandsCard() {
   const checksFollowers = COMMANDS.some(({ command }) => permissionOf(command) === 'follower');
 
   return (
-    <Card withBorder radius="md">
+    <Card withBorder>
       <Stack gap="sm">
-        <Text size="xs" c="dimmed" fw={500}>
-          Chat commands
-        </Text>
+        <CardTitle icon={IconMessage}>Chat commands</CardTitle>
         <Text size="sm">Choose who can use each command.</Text>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           {COMMANDS.map(({ command, label, description }) => (

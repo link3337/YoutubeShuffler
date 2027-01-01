@@ -1,4 +1,4 @@
-import { Box, Button, Group, Text } from '@mantine/core';
+import { ActionIcon, Box, Button, Group, Text } from '@mantine/core';
 import {
   IconArrowsShuffle,
   IconLink,
@@ -57,13 +57,27 @@ export function PlayerArea({
         queueLength={queueLength}
       />
       <Group gap="xs" my="md" wrap="wrap">
-        <Button onClick={onPrev} disabled={!queueLength} aria-label="Previous">
-          <IconPlayerSkipBack size={16} />
-        </Button>
-        <Button onClick={onNext} disabled={!queueLength} aria-label="Next">
-          <IconPlayerSkipForward size={16} />
-        </Button>
+        <ActionIcon
+          size={42}
+          radius="xl"
+          variant="light"
+          onClick={onPrev}
+          disabled={!queueLength}
+          aria-label="Previous"
+        >
+          <IconPlayerSkipBack size={20} />
+        </ActionIcon>
+        <ActionIcon
+          size={42}
+          radius="xl"
+          onClick={onNext}
+          disabled={!queueLength}
+          aria-label="Next"
+        >
+          <IconPlayerSkipForward size={20} />
+        </ActionIcon>
         <Button
+          radius="xl"
           variant={loopCurrentSong ? 'filled' : 'default'}
           onClick={onToggleLoopCurrentSong}
           disabled={!queueLength}
@@ -73,6 +87,7 @@ export function PlayerArea({
           <IconRepeat size={16} style={{ marginRight: 8 }} /> Loop
         </Button>
         <Button
+          radius="xl"
           variant={reshuffleAtEnd ? 'filled' : 'default'}
           onClick={onToggleReshuffleAtEnd}
           aria-pressed={reshuffleAtEnd}
@@ -80,7 +95,13 @@ export function PlayerArea({
         >
           <IconArrowsShuffle size={16} style={{ marginRight: 8 }} /> Shuffle at end
         </Button>
-        <Button onClick={handleCopyLink} disabled={!nowPlaying?.videoId} aria-label="Copy link">
+        <Button
+          radius="xl"
+          variant="default"
+          onClick={handleCopyLink}
+          disabled={!nowPlaying?.videoId}
+          aria-label="Copy link"
+        >
           {copied ? (
             'Copied'
           ) : (

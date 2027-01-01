@@ -1,8 +1,10 @@
 import { CodeHighlight } from '@mantine/code-highlight';
 import { Anchor, Button, Card, Code, Group, Stack, Text, TextInput } from '@mantine/core';
+import { IconDownload } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { EXTERNAL_LINKS } from '../constants/links';
 import type { MessageState } from '../types';
+import { CardTitle } from './CardTitle';
 
 type ImportCardProps = {
   hasQueue: boolean;
@@ -42,11 +44,9 @@ export function ImportCard({
   };
 
   return (
-    <Card withBorder radius="md">
+    <Card withBorder>
       <Stack gap="sm">
-        <Text size="xs" c="dimmed" fw={500}>
-          Import
-        </Text>
+        <CardTitle icon={IconDownload}>Import</CardTitle>
 
         {onImportUrl && (
           <form onSubmit={handleUrlSubmit}>
@@ -68,10 +68,10 @@ export function ImportCard({
 
         <Group gap="xs" wrap="wrap">
           <Button variant="light" onClick={onImportYtdlp}>
-            Import playlist <Code>.json</Code>
+            Import playlist&nbsp;<Code>.json</Code>
           </Button>
           <Button variant="light" onClick={onImportHtml}>
-            Import playlist page source <Code>.html</Code>
+            Import playlist page source&nbsp;<Code>.html</Code>
           </Button>
         </Group>
 
@@ -79,7 +79,11 @@ export function ImportCard({
           <Button onClick={onReshuffle} disabled={!hasQueue}>
             Reshuffle
           </Button>
-          <Button onClick={async () => setExportResult(await onExportQueue())} disabled={!hasQueue}>
+          <Button
+            variant="default"
+            onClick={async () => setExportResult(await onExportQueue())}
+            disabled={!hasQueue}
+          >
             Export queue JSON
           </Button>
           <Button variant="default" onClick={onOpenManualInput}>
@@ -98,7 +102,7 @@ export function ImportCard({
         )}
 
         <Text size="xs" c="dimmed">
-          <b>Recommended: Faster export without metadata:</b> generate playlist.json via
+          <b>Recommended: Faster export without metadata:</b> generate playlist.json via{' '}
           <Anchor href={EXTERNAL_LINKS.ytDlpRepo} target="_blank" rel="noreferrer">
             yt-dlp
           </Anchor>

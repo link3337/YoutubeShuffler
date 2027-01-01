@@ -10,11 +10,13 @@ import {
   Text,
   TextInput
 } from '@mantine/core';
+import { IconPlaylist, IconVolume } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { VideoItem } from '../types';
 import { formatDuration, formatDurationClock } from '../utils/playlist';
 import { isRequestItem } from '../utils/queue';
 import copyTextToClipboard from '../utils/util';
+import { CardTitle } from './CardTitle';
 import './Queue.css';
 import QueueContextMenu from './QueueContextMenu';
 
@@ -155,11 +157,11 @@ export function Queue({
 
   return (
     <Box className="queue-column">
-      <Card withBorder radius="md" p={0} className="queue-card">
-        <Box p="xs" pb={0}>
+      <Card withBorder p={0} className="queue-card">
+        <Box p="md" pb="xs">
           <Group justify="space-between" align="center" mb="xs">
             <Group gap="xs" wrap="wrap">
-              <Text fw={700}>Queue</Text>
+              <CardTitle icon={IconPlaylist}>Queue</CardTitle>
               <Badge variant="light">{queue.length}</Badge>
               {hasCompleteDuration && (
                 <Text c="dimmed" size="sm">
@@ -248,13 +250,17 @@ export function Queue({
               >
                 <Box className="queue-item-row">
                   <Text span className="queue-item-text">
-                    {index + 1}. {item.title || item.videoId}
+                    <span className="queue-item-number">{index + 1}.</span>{' '}
+                    {item.title || item.videoId}
                   </Text>
+                  {index === currentIndex && (
+                    <IconVolume size={18} className="queue-item-current" aria-hidden />
+                  )}
                   {typeof item.durationSeconds === 'number' &&
                     Number.isFinite(item.durationSeconds) && (
-                      <Badge variant="light" color="gray" className="queue-item-duration">
+                      <Text span size="sm" c="dimmed" className="queue-item-duration">
                         {formatDurationClock(item.durationSeconds)}
-                      </Badge>
+                      </Text>
                     )}
                   {isRequestItem(item) && (
                     <Button

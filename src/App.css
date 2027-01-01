@@ -4,9 +4,28 @@
 
 body {
   background:
-    radial-gradient(circle at top right, rgba(64, 119, 255, 0.18), transparent 35%),
-    radial-gradient(circle at top left, rgba(135, 94, 255, 0.16), transparent 28%),
+    radial-gradient(
+      circle at top right,
+      color-mix(in srgb, var(--mantine-color-brand-5) 20%, transparent),
+      transparent 40%
+    ),
     var(--mantine-color-body);
+  background-attachment: fixed;
+}
+
+/* Mantine's soft variant is darker than the cards here. The extra "html" outranks its rule. */
+html:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-brand-light: color-mix(in srgb, var(--mantine-color-brand-5) 20%, transparent);
+  --mantine-color-brand-light-hover: color-mix(
+    in srgb,
+    var(--mantine-color-brand-5) 30%,
+    transparent
+  );
+  --mantine-color-brand-light-color: var(--mantine-color-brand-2);
+}
+
+:root[data-mantine-color-scheme='light'] body {
+  background-color: color-mix(in srgb, var(--mantine-color-brand-5) 8%, white);
 }
 
 .panel {
@@ -15,15 +34,31 @@ body {
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.15);
 }
 
+.hero {
+  background:
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--mantine-color-brand-5) 24%, transparent),
+      transparent 60%
+    ),
+    color-mix(in srgb, var(--mantine-color-body) 86%, transparent);
+}
+
+.hero-icon {
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
 .title {
   letter-spacing: -0.02em;
 }
 
-.theme-switch {
-  padding: 6px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--mantine-color-default-border);
-  background: color-mix(in srgb, var(--mantine-color-body) 75%, var(--mantine-color-default));
+.saved-playlist {
+  transition: border-color 120ms ease;
+}
+
+.saved-playlist:hover {
+  border-color: var(--mantine-primary-color-filled);
 }
 
 #player {
@@ -35,7 +70,8 @@ body {
 }
 
 .now {
-  background: var(--mantine-color-blue-light);
+  background: var(--mantine-primary-color-light);
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled);
 }
 
 .queue-item {
@@ -55,9 +91,9 @@ body {
 }
 
 .queue-item[role='button']:hover {
-  background: color-mix(in srgb, var(--mantine-color-blue-light) 55%, transparent);
+  background: color-mix(in srgb, var(--mantine-primary-color-light) 55%, transparent);
   transform: translateX(2px);
-  border-color: color-mix(in srgb, var(--mantine-color-blue-light) 30%, transparent);
+  border-color: color-mix(in srgb, var(--mantine-primary-color-filled) 40%, transparent);
 }
 
 .queue-item:last-child {

@@ -26,7 +26,18 @@
   word-break: break-word;
 }
 
+.queue-item-number {
+  color: var(--mantine-color-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-item-current {
+  flex-shrink: 0;
+  color: var(--mantine-primary-color-light-color);
+}
+
 .queue-item-duration {
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
   white-space: nowrap;
   margin-left: auto;

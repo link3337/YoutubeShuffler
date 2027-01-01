@@ -1,7 +1,9 @@
 import { Badge, Button, Card, Checkbox, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { IconPlaylist } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ImportedPlaylistSummary, MessageState } from '../types';
 import { isTauriRuntime } from '../utils/tauri';
+import { CardTitle } from './CardTitle';
 
 type ImportedPlaylistsCardProps = {
   playlists: ImportedPlaylistSummary[];
@@ -118,12 +120,10 @@ export function ImportedPlaylistsCard({
   };
 
   return (
-    <Card withBorder radius="md">
+    <Card withBorder>
       <Stack gap="sm">
         <Group justify="space-between" align="center">
-          <Text size="xs" c="dimmed" fw={500}>
-            Quick Load Imported Playlists
-          </Text>
+          <CardTitle icon={IconPlaylist}>Saved playlists</CardTitle>
           <Badge variant="light">{playlists.length}</Badge>
         </Group>
         <Button size="compact-sm" variant="light" disabled={!hasQueue} onClick={onSaveQueue}>
@@ -148,7 +148,14 @@ export function ImportedPlaylistsCard({
         ) : (
           <Stack gap="xs">
             {playlists.map((playlist) => (
-              <Card key={playlist.id} withBorder radius="sm" p="sm">
+              <Card
+                key={playlist.id}
+                withBorder
+                radius="md"
+                shadow="none"
+                p="sm"
+                className="saved-playlist"
+              >
                 <Stack gap={6}>
                   <Group justify="space-between" align="center" gap="xs" wrap="wrap">
                     {editingId === playlist.id ? (
@@ -248,7 +255,7 @@ export function ImportedPlaylistsCard({
                     </Button>
                     <Button
                       size="compact-sm"
-                      variant="default"
+                      variant="subtle"
                       color="red"
                       onClick={() => setPendingDelete(playlist)}
                     >

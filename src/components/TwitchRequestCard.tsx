@@ -9,9 +9,11 @@ import {
   TextInput,
   Textarea
 } from '@mantine/core';
+import { IconBrandTwitch } from '@tabler/icons-react';
 import { saveTwitchToken, useTwitchStore } from '../stores/twitchStore';
 import { isTauriRuntime } from '../utils/tauri';
 import { normalizeTwitchChannelInput } from '../utils/twitch';
+import { CardTitle } from './CardTitle';
 
 type TwitchRequestCardProps = {
   onConnect: () => void;
@@ -41,12 +43,10 @@ export function TwitchRequestCard({ onConnect, onDisconnect }: TwitchRequestCard
       : null;
 
   return (
-    <Card withBorder radius="md">
+    <Card withBorder>
       <Stack gap="sm">
         <Group justify="space-between" align="center">
-          <Text size="xs" c="dimmed" fw={500}>
-            Twitch song requests
-          </Text>
+          <CardTitle icon={IconBrandTwitch}>Twitch song requests</CardTitle>
           <Group gap="xs">
             <Badge color={connected ? 'green' : reconnecting ? 'yellow' : 'gray'} variant="light">
               {connected ? 'Connected' : reconnecting ? 'Reconnecting' : 'Disconnected'}
