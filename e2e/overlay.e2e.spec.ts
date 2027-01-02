@@ -20,7 +20,7 @@ const song = {
 
 test('the OBS page shows a song, updates it in place and hides it', async ({ page }) => {
   const show = (value: object | null) =>
-    page.evaluate((next) => (window as any).showSong(next), value);
+    page.evaluate((next) => (window as any).showSong(next, '__VERSION__'), value);
   const card = page.locator('#card');
   await page.setContent(overlayPage);
 
@@ -48,6 +48,32 @@ test('the OBS page shows a song, updates it in place and hides it', async ({ pag
 
   await show(null);
   await expect(card).not.toHaveClass('visible');
+});
+
+test('the OBS page reloads once the app has replaced it', async ({ page }) => {
+  let version = 'old';
+  await page.route('**/overlay-test/*', (route) =>
+    route.request().url().includes('now-playing.js')
+      ? route.fulfill({
+          contentType: 'text/javascript',
+          body: `showSong(${JSON.stringify({ ...song, title: version })}, '${version}')`
+        })
+      : route.fulfill({
+          contentType: 'text/html',
+          body: overlayPage.replace('__VERSION__', version)
+        })
+  );
+  let loads = 0;
+  page.on('load', () => (loads += 1));
+  await page.goto('/overlay-test/overlay.html');
+  await expect(page.locator('#title')).toHaveText('old');
+  expect(loads).toBe(1);
+
+  version = 'new';
+  await expect(page.locator('#title')).toHaveText('new');
+  // Long enough for the page to check again.
+  await page.waitForTimeout(1500);
+  expect(loads).toBe(2);
 });
 
 test('the settings show a preview of the overlay', async ({ page }) => {

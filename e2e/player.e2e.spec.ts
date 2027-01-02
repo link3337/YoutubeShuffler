@@ -44,6 +44,9 @@ async function openWith(page: Page, queue: object[], currentIndex: number) {
         pauseVideo() {
           window.player.playing = false;
         }
+        stopVideo() {
+          window.player.playing = false;
+        }
         getPlayerState() {
           return window.player.playing ? 1 : 2;
         }
@@ -125,6 +128,7 @@ test('removing songs keeps playing the right one', async ({ page }) => {
   await remove(C);
   await expect.poll(() => session(page)).toBeNull();
   await expect(page.getByText('Queue is empty.').first()).toBeVisible();
+  expect(await page.evaluate(() => window.player.playing)).toBe(false);
 });
 
 test('requests show who asked for them', async ({ page }) => {
@@ -201,8 +205,10 @@ test('a cleared queue can be brought back', async ({ page }) => {
   await page.getByRole('button', { name: 'Open Manual Input' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Clear' }).click();
   await expect(page.locator('.queue-item')).toHaveCount(0);
+  expect(await page.evaluate(() => window.player.playing)).toBe(false);
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(() => session(page)).toEqual(['abc', 1]);
   expect(await loaded(page)).toBe('bb');
+  expect(await page.evaluate(() => window.player.playing)).toBe(true);
 });

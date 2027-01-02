@@ -92,10 +92,17 @@
   // The app rewrites now-playing.js, which calls showSong(). OBS opens this page as a local
   // file, where loading a script works and fetch() does not.
   const card = document.getElementById('card');
+  const VERSION = '__VERSION__';
   let latest = null;
   let fade = 0;
 
-  function showSong(song) {
+  function showSong(song, version) {
+    // The app was updated and has replaced this page. OBS would keep the old one.
+    if (version !== VERSION) {
+      location.reload();
+      return;
+    }
+
     const isSameSong = song?.videoId === latest?.videoId;
     latest = song;
     if (isSameSong) {

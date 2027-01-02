@@ -30,6 +30,7 @@ type YTPlayerInstance = {
   loadVideoById: (args: { videoId: string }) => void;
   playVideo?: () => void;
   pauseVideo?: () => void;
+  stopVideo?: () => void;
   getPlayerState?: () => number;
   getCurrentTime?: () => number;
   getDuration?: () => number;
@@ -108,6 +109,12 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     }
     pendingRequestsRef.current.forgetMissing(queuedIds);
   }, [queue]);
+
+  const stopPlayer = useCallback(() => {
+    playerRef.current?.stopVideo?.();
+    // YouTube reports neither a pause nor an end for this.
+    void releaseScreenWakeLock();
+  }, [releaseScreenWakeLock]);
 
   const playIndex = useCallback(
     (index: number) => {
@@ -362,6 +369,7 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
       setCurrentIndex(next.currentIndex);
 
       if (!next.queue.length) {
+        stopPlayer();
         setNowPlaying({ title: '(nothing)', videoId: '' });
         clearQueueSession();
         setStatus('Queue is empty.');
@@ -385,6 +393,7 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
       setNowPlaying,
       setQueue,
       setStatus,
+      stopPlayer,
       updateMessage
     ]
   );
@@ -505,6 +514,7 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     const before = usePlaylistStore.getState();
     const pendingRequests = pendingRequestsRef.current;
 
+    stopPlayer();
     resetPlaylistState();
     updateMessage('Cleared.', true);
     pendingPlayIndexRef.current = null;
@@ -530,7 +540,7 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
         );
       }
     };
-  }, [clearQueueSession, resetPlaylistState, restoreItems, updateMessage]);
+  }, [clearQueueSession, resetPlaylistState, restoreItems, stopPlayer, updateMessage]);
 
   const handleExportQueue = useCallback(async (): Promise<MessageState | null> => {
     const { queue: items, currentIndex } = usePlaylistStore.getState();

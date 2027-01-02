@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
@@ -59,6 +60,12 @@ pub fn write(app: &AppHandle, song: Option<&Song>) -> Result<PathBuf, String> {
         "/* render.js */",
         &RENDER.replace("export function", "function"),
     );
+    let mut hasher = DefaultHasher::new();
+    html.hash(&mut hasher);
+    let version = format!("{:x}", hasher.finish());
+    let html = html.replace("__VERSION__", &version);
+
+    // Written before now-playing.js, whose version makes an open page reload.
     let page = folder.join("overlay.html");
     if fs::read_to_string(&page).ok().as_deref() != Some(html.as_str()) {
         fs::write(&page, &html).map_err(|e| e.to_string())?;
@@ -68,7 +75,7 @@ pub fn write(app: &AppHandle, song: Option<&Song>) -> Result<PathBuf, String> {
     let json = serde_json::to_string(&song).map_err(|e| e.to_string())?;
     fs::write(
         folder.join("now-playing.js"),
-        format!("showSong({json});\n"),
+        format!("showSong({json}, \"{version}\");\n"),
     )
     .map_err(|e| e.to_string())?;
     Ok(page)
