@@ -17,9 +17,11 @@ import {
   parseRequestTitle,
   removeFromQueue,
   renameRequest,
+  restoreToQueue,
   secondsUntil,
   selectPlayableItems,
-  shuffleNextRound
+  shuffleNextRound,
+  type RemovedItem
 } from '../../utils/queue';
 import type { SongRequest } from './useChatCommands';
 import { useScreenWakeLock } from './useScreenWakeLock';
@@ -30,6 +32,7 @@ type YTPlayerInstance = {
   pauseVideo?: () => void;
   getPlayerState?: () => number;
   getCurrentTime?: () => number;
+  getDuration?: () => number;
 };
 
 type YTPlayerReadyEvent = {
@@ -73,6 +76,8 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
   const setCurrentIndex = usePlaylistStore((state) => state.setCurrentIndex);
   const setStatus = usePlaylistStore((state) => state.setStatus);
   const setNowPlaying = usePlaylistStore((state) => state.setNowPlaying);
+  const setProgress = usePlaylistStore((state) => state.setProgress);
+  const offerUndo = usePlaylistStore((state) => state.offerUndo);
   const updateMessage = usePlaylistStore((state) => state.updateMessage);
   const resetPlaylistState = usePlaylistStore((state) => state.resetPlaylistState);
   const saveQueueSession = usePlaylistStore((state) => state.saveQueueSession);
@@ -129,13 +134,14 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
       const title = item.title ?? videoId;
 
       setNowPlaying({ title: title || '(unknown)', videoId });
+      setProgress(null);
       void writeNowPlaying(title);
 
       player.loadVideoById({ videoId });
 
       saveQueueSession(currentQueue, index);
     },
-    [saveQueueSession, setCurrentIndex, setNowPlaying, writeNowPlaying]
+    [saveQueueSession, setCurrentIndex, setNowPlaying, setProgress, writeNowPlaying]
   );
 
   const playAdjacent = useCallback(
@@ -224,6 +230,10 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
         throw new Error('No playable items found.');
       }
 
+      const { undo, dismissUndo } = usePlaylistStore.getState();
+      if (undo?.affectsQueue) {
+        dismissUndo();
+      }
       pendingRequestsRef.current.reset();
       setQueue(fisherYatesShuffle([...playable]));
       setStatus(`${sourceLabel}: loaded ${playable.length} videos. Shuffled + playing.`);
@@ -316,12 +326,36 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     [playFirst, saveQueueSession, setQueue, setStatus, updateMessage]
   );
 
-  const removeIndices = useCallback(
-    (indices: ReadonlySet<number>, text: string, removedCurrentText: string) => {
+  /** Starts playing at `startIndex` if the queue has been empty. */
+  const restoreItems = useCallback(
+    (removed: RemovedItem[], startIndex: number) => {
       const { queue: currentQueue, currentIndex } = usePlaylistStore.getState();
-      for (const index of indices) {
-        pendingRequestsRef.current.settle(currentQueue[index]);
+      const next = restoreToQueue(currentQueue, currentIndex, removed);
+      setQueue(next.queue);
+      setStatus('');
+      updateMessage('Restored.', true);
+      if (!currentQueue.length) {
+        playIndex(Math.max(startIndex, 0));
+        return;
       }
+      setCurrentIndex(next.currentIndex);
+      saveQueueSession(next.queue, next.currentIndex);
+    },
+    [playIndex, saveQueueSession, setCurrentIndex, setQueue, setStatus, updateMessage]
+  );
+
+  /** Returns a function that puts the songs back. */
+  const removeIndices = useCallback(
+    (indices: ReadonlySet<number>, text: string, removedCurrentText: string): (() => void) => {
+      const { queue: currentQueue, currentIndex } = usePlaylistStore.getState();
+      const removed = [...indices]
+        .sort((a, b) => a - b)
+        .map((index) => ({ index, item: currentQueue[index] }));
+      const unsettle = removed.map(({ item }) => pendingRequestsRef.current.settle(item));
+      const undo = () => {
+        unsettle.forEach((revert) => revert());
+        restoreItems(removed, currentIndex);
+      };
 
       const next = removeFromQueue(currentQueue, currentIndex, indices);
       setQueue(next.queue);
@@ -332,7 +366,7 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
         clearQueueSession();
         setStatus('Queue is empty.');
         updateMessage(text, true);
-        return;
+        return undo;
       }
 
       saveQueueSession(next.queue, next.currentIndex);
@@ -340,10 +374,12 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
         playIndex(next.currentIndex);
       }
       updateMessage(next.removedCurrent ? removedCurrentText : text, true);
+      return undo;
     },
     [
       clearQueueSession,
       playIndex,
+      restoreItems,
       saveQueueSession,
       setCurrentIndex,
       setNowPlaying,
@@ -380,17 +416,19 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
 
   const removeQueueItem = useCallback(
     (index: number) => {
-      if (!usePlaylistStore.getState().queue[index]) {
+      const item = usePlaylistStore.getState().queue[index];
+      if (!item) {
         return;
       }
 
-      removeIndices(
+      const run = removeIndices(
         new Set([index]),
         'Removed song from current queue.',
         'Removed current song and continued playback.'
       );
+      offerUndo({ text: `Removed "${parseRequestTitle(item).title}".`, run, affectsQueue: true });
     },
-    [removeIndices]
+    [offerUndo, removeIndices]
   );
 
   /** Returns the removed title, or null when this chatter has nothing waiting. */
@@ -454,17 +492,45 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     }
 
     const text = `Removed ${indices.size} request song(s).`;
-    removeIndices(indices, text, `${text} Current request was removed, continued playback.`);
-  }, [removeIndices, updateMessage]);
+    const run = removeIndices(
+      indices,
+      text,
+      `${text} Current request was removed, continued playback.`
+    );
+    offerUndo({ text, run, affectsQueue: true });
+  }, [offerUndo, removeIndices, updateMessage]);
 
-  const clearQueue = useCallback(() => {
+  /** Returns a function that brings everything back. */
+  const clearQueue = useCallback((): (() => void) => {
+    const before = usePlaylistStore.getState();
+    const pendingRequests = pendingRequestsRef.current;
+
     resetPlaylistState();
     updateMessage('Cleared.', true);
     pendingPlayIndexRef.current = null;
     failedVideoIdsRef.current.clear();
-    pendingRequestsRef.current.reset();
+    pendingRequestsRef.current = new PendingRequests();
     clearQueueSession();
-  }, [clearQueueSession, resetPlaylistState, updateMessage]);
+
+    return () => {
+      const {
+        queue: currentQueue,
+        setLoopCurrentSong,
+        setManualInput
+      } = usePlaylistStore.getState();
+      if (!currentQueue.length) {
+        pendingRequestsRef.current = pendingRequests;
+      }
+      setLoopCurrentSong(before.loopCurrentSong);
+      setManualInput(before.manualInput);
+      if (before.queue.length) {
+        restoreItems(
+          before.queue.map((item, index) => ({ index, item })),
+          before.currentIndex
+        );
+      }
+    };
+  }, [clearQueueSession, resetPlaylistState, restoreItems, updateMessage]);
 
   const handleExportQueue = useCallback(async (): Promise<MessageState | null> => {
     const { queue: items, currentIndex } = usePlaylistStore.getState();
@@ -509,6 +575,16 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
             }
           },
           onStateChange: (event) => {
+            const duration = playerRef.current?.getDuration?.() ?? 0;
+            if (duration > 0) {
+              setProgress({
+                position: playerRef.current?.getCurrentTime?.() ?? 0,
+                duration,
+                playing: event.data === window.YT?.PlayerState.PLAYING,
+                at: Date.now()
+              });
+            }
+
             if (event.data === window.YT?.PlayerState.PLAYING) {
               void requestScreenWakeLock();
             } else if (
@@ -575,6 +651,7 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     releaseScreenWakeLock,
     requestScreenWakeLock,
     restoreQueueSession,
+    setProgress,
     updateMessage
   ]);
 

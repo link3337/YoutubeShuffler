@@ -1,7 +1,14 @@
 import { create } from 'zustand';
+import type { OverlayProgress } from '../../src-tauri/overlay/render.js';
 import type { MessageState, VideoItem } from '../types';
 
 type NowPlaying = { title: string; videoId: string };
+type UndoOffer = {
+  text: string;
+  run: () => void;
+  /** Whether it changes the queue, and so makes no sense once another queue is loaded. */
+  affectsQueue: boolean;
+};
 type SavedQueueSession = { queue: VideoItem[]; currentIndex: number };
 
 const DEFAULT_NOW_PLAYING: NowPlaying = {
@@ -34,6 +41,9 @@ type PlaylistStoreState = {
   message: MessageState | null;
   nowPlaying: NowPlaying;
   lastPlayed: NowPlaying | null;
+  /** Null until the current song has started. */
+  progress: OverlayProgress | null;
+  undo: UndoOffer | null;
   nowPlayingFolder: string;
   nowPlayingTemplate: string;
   setManualInput: (value: string) => void;
@@ -44,6 +54,9 @@ type PlaylistStoreState = {
   setStatus: (value: string) => void;
   updateMessage: (text: string, ok?: boolean) => void;
   setNowPlaying: (value: NowPlaying) => void;
+  setProgress: (value: OverlayProgress | null) => void;
+  offerUndo: (value: UndoOffer) => void;
+  dismissUndo: () => void;
   setNowPlayingFolder: (value: string) => void;
   setNowPlayingTemplate: (value: string) => void;
   initializeNowPlayingFolder: () => void;
@@ -77,6 +90,8 @@ export const usePlaylistStore = create<PlaylistStoreState>()((set) => ({
   message: null,
   nowPlaying: DEFAULT_NOW_PLAYING,
   lastPlayed: null,
+  progress: null,
+  undo: null,
   nowPlayingFolder: '',
   nowPlayingTemplate: DEFAULT_NOW_PLAYING_TEMPLATE,
   setManualInput: (value) => set({ manualInput: value }),
@@ -101,6 +116,9 @@ export const usePlaylistStore = create<PlaylistStoreState>()((set) => ({
   setStatus: (value) => set({ status: value }),
   updateMessage: (text, ok = false) => set({ message: text ? { text, ok } : null }),
   setNowPlaying: (value) => set((state) => changeNowPlaying(state, value)),
+  setProgress: (value) => set({ progress: value }),
+  offerUndo: (value) => set({ undo: value }),
+  dismissUndo: () => set({ undo: null }),
   setNowPlayingFolder: (value) => set({ nowPlayingFolder: value }),
   setNowPlayingTemplate: (value) => set({ nowPlayingTemplate: value }),
   initializeNowPlayingFolder: () => {

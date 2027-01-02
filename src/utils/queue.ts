@@ -178,6 +178,43 @@ export function removeFromQueue(
   };
 }
 
+export type RemovedItem = { index: number; item: VideoItem };
+
+/** Puts items back near their old place. The queue may have changed since they were removed. */
+export function restoreToQueue(
+  queue: VideoItem[],
+  currentIndex: number,
+  removed: RemovedItem[]
+): { queue: VideoItem[]; currentIndex: number } {
+  const queuedIds = collectVideoIds(queue);
+  const nextQueue = [...queue];
+  let nextIndex = currentIndex;
+  for (const { index, item } of removed) {
+    if (item.videoId && queuedIds.has(item.videoId)) {
+      continue;
+    }
+    const position = Math.min(index, nextQueue.length);
+    nextQueue.splice(position, 0, item);
+    if (position <= nextIndex) {
+      nextIndex += 1;
+    }
+  }
+  return { queue: nextQueue, currentIndex: nextIndex };
+}
+
+/** Returns '' when nothing follows, or when what follows is not known yet. */
+export function getUpNextTitle(
+  queue: VideoItem[],
+  currentIndex: number,
+  reshuffleAtEnd: boolean
+): string {
+  const isLast = currentIndex >= queue.length - 1;
+  if (currentIndex < 0 || queue.length < 2 || (isLast && reshuffleAtEnd)) {
+    return '';
+  }
+  return parseRequestTitle(queue[isLast ? 0 : currentIndex + 1]).title;
+}
+
 /** Counts how many requests each chatter still has waiting. */
 export class PendingRequests {
   private counts = new Map<string, number>();
@@ -194,15 +231,31 @@ export class PendingRequests {
     }
   }
 
-  /** Call when a queue item was played or removed. Each request only counts once. */
-  settle(item: VideoItem): void {
+  /**
+   * Call when a queue item was played or removed. Each request only counts once. Returns a
+   * function that reverts this, for items that are put back.
+   */
+  settle(item: VideoItem): () => void {
     const requestedBy = REQUEST_TITLE_PATTERN.exec((item.title || '').trim())?.[1];
-    if (!item.videoId || !requestedBy || this.settledVideoIds.has(item.videoId)) {
-      return;
+    const { videoId } = item;
+    if (!videoId || !requestedBy) {
+      return () => {};
+    }
+    if (this.settledVideoIds.has(videoId)) {
+      return () => void this.settledVideoIds.add(videoId);
     }
 
-    this.settledVideoIds.add(item.videoId);
-    this.counts.set(toRequesterKey(requestedBy), Math.max(0, this.count(requestedBy) - 1));
+    const wasCounted = this.count(requestedBy) > 0;
+    this.settledVideoIds.add(videoId);
+    if (wasCounted) {
+      this.counts.set(toRequesterKey(requestedBy), this.count(requestedBy) - 1);
+    }
+    return () => {
+      this.settledVideoIds.delete(videoId);
+      if (wasCounted) {
+        this.add(requestedBy);
+      }
+    };
   }
 
   /** Finds the last song this chatter requested that has not been played yet, or -1. */

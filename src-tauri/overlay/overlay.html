@@ -2,7 +2,9 @@
 <meta charset="utf-8" />
 <title>Now playing</title>
 <style>
-  body {
+  body,
+  :host {
+    display: block;
     margin: 0;
     padding: 12px;
     font-family: 'Segoe UI', system-ui, sans-serif;
@@ -10,6 +12,8 @@
     overflow: hidden;
   }
   #card {
+    position: relative;
+    overflow: hidden;
     display: inline-flex;
     align-items: center;
     gap: 16px;
@@ -53,6 +57,22 @@
     font-size: 16px;
     opacity: 0.75;
   }
+  #next {
+    margin-top: 4px;
+    font-size: 14px;
+    opacity: 0.6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 4px;
+    background: currentColor;
+    transition: width 1s linear;
+  }
   [hidden] {
     display: none !important;
   }
@@ -62,37 +82,34 @@
   <div id="text">
     <div id="title"></div>
     <div id="details" hidden></div>
+    <div id="next" hidden></div>
   </div>
+  <div id="progress" hidden></div>
 </div>
 <script>
+  /* render.js */
+
   // The app rewrites now-playing.js, which calls showSong(). OBS opens this page as a local
   // file, where loading a script works and fetch() does not.
-  const byId = (id) => document.getElementById(id);
-  let shown = '';
+  const card = document.getElementById('card');
+  let latest = null;
+  let fade = 0;
 
   function showSong(song) {
-    const next = JSON.stringify(song);
-    if (next === shown) return;
-    shown = next;
+    const isSameSong = song?.videoId === latest?.videoId;
+    latest = song;
+    if (isSameSong) {
+      if (song && !fade) renderOverlay(document, song);
+      return;
+    }
 
-    byId('card').classList.remove('visible');
-    if (!song) return;
-    setTimeout(() => {
-      if (next !== shown) return;
-      byId('title').textContent = song.title;
-      const requester = song.requestedBy && `Requested by ${song.requestedBy}`;
-      const details = [song.artist, requester].filter(Boolean).join(' · ');
-      byId('details').textContent = details;
-      byId('details').hidden = !details;
-      byId('thumbnail').hidden = !song.showThumbnail;
-      if (song.showThumbnail) {
-        byId('thumbnail').src = `https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`;
-      }
-      const { background = '', text = '', accent } = song.colors ?? {};
-      byId('card').style.background = background;
-      byId('card').style.color = text;
-      byId('card').style.borderLeft = accent ? `5px solid ${accent}` : '';
-      byId('card').classList.add('visible');
+    card.classList.remove('visible');
+    clearTimeout(fade);
+    fade = setTimeout(() => {
+      fade = 0;
+      if (!latest) return;
+      renderOverlay(document, latest);
+      card.classList.add('visible');
     }, 400);
   }
 

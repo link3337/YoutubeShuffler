@@ -1,0 +1,6 @@
+/* A colorful background, to show how much of the stream stays visible. */
+.overlay-preview {
+  max-width: 600px;
+  border-radius: var(--mantine-radius-md);
+  background: linear-gradient(120deg, #3a4a63, #7d6a86 55%, #b98a72);
+}

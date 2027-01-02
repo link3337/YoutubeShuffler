@@ -1,0 +1,17 @@
+/* Above the footer, and above dialogs such as the manual input. */
+.undo-toast {
+  position: fixed;
+  bottom: 56px;
+  left: 50%;
+  z-index: 400;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+}
+
+.undo-toast-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-color: var(--mantine-primary-color-filled);
+}

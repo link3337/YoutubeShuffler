@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { VideoItem } from '../../types';
 import {
   findNewItems,
+  getUpNextTitle,
   moveInQueue,
   PendingRequests,
   findAdjacentPlayableIndex,
@@ -10,6 +11,7 @@ import {
   insertRequest,
   removeFromQueue,
   renameRequest,
+  restoreToQueue,
   secondsUntil,
   selectPlayableItems,
   shuffleNextRound
@@ -214,5 +216,69 @@ describe('shuffleNextRound', () => {
       expect([...ids(next)].sort().join('')).toBe('abc');
     }
     expect(shuffleNextRound(songs('a'), 0)).toHaveLength(1);
+  });
+});
+
+describe('restoreToQueue', () => {
+  const [a, b, c] = songs('a', 'b', 'c');
+
+  it('puts songs back and keeps the current one', () => {
+    const before = restoreToQueue([b, c], 0, [{ index: 0, item: a }]);
+    expect(ids(before.queue)).toBe('abc');
+    expect(before.currentIndex).toBe(1);
+
+    const after = restoreToQueue([a, b], 0, [{ index: 2, item: c }]);
+    expect(ids(after.queue)).toBe('abc');
+    expect(after.currentIndex).toBe(0);
+  });
+
+  it('keeps songs added since and skips those that are queued again', () => {
+    const [d] = songs('d');
+    const result = restoreToQueue([d, b], 0, [
+      { index: 0, item: a },
+      { index: 1, item: b },
+      { index: 2, item: c }
+    ]);
+    expect(ids(result.queue)).toBe('adcb');
+    expect(result.queue[result.currentIndex]).toBe(d);
+  });
+});
+
+describe('getUpNextTitle', () => {
+  it('wraps around unless the order is not known yet', () => {
+    const queue = [request('a'), ...songs('b')];
+    expect(getUpNextTitle(queue, 0, true)).toBe('Song b');
+    expect(getUpNextTitle(queue, 1, false)).toBe('a');
+    expect(getUpNextTitle(queue, 1, true)).toBe('');
+    expect(getUpNextTitle(songs('a'), 0, false)).toBe('');
+    expect(getUpNextTitle(queue, -1, false)).toBe('');
+  });
+});
+
+describe('PendingRequests undo', () => {
+  it('counts a request again once it is put back', () => {
+    const pending = new PendingRequests();
+    const item = request('a');
+    pending.add('Viewer');
+    const revert = pending.settle(item);
+    pending.forgetMissing(new Set());
+    expect(pending.count('Viewer')).toBe(0);
+
+    revert();
+    expect(pending.count('Viewer')).toBe(1);
+    expect(pending.findLastWaiting([item], -1, 'Viewer')).toBe(0);
+  });
+
+  it('does not count a request that was already played', () => {
+    const pending = new PendingRequests();
+    const item = request('a');
+    pending.add('Viewer');
+    pending.settle(item);
+    const revert = pending.settle(item);
+    pending.forgetMissing(new Set());
+
+    revert();
+    expect(pending.count('Viewer')).toBe(0);
+    expect(pending.findLastWaiting([item], -1, 'Viewer')).toBe(-1);
   });
 });

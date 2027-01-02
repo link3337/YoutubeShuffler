@@ -183,3 +183,26 @@ test('songs can be reordered while the current one keeps playing', async ({ page
   await expect.poll(() => session(page)).toEqual(['brca', 0]);
   expect(await loaded(page)).toBe('b');
 });
+
+test('removed songs can be put back while the queue keeps playing', async ({ page }) => {
+  await openWith(page, [A, B, R, C], 0);
+  await page.locator('.queue-item', { hasText: R.videoId }).getByRole('button').click();
+  await expect.poll(() => session(page)).toEqual(['abc', 0]);
+  await press(page, 'MediaTrackNext');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => session(page)).toEqual(['abrc', 1]);
+  expect(await loaded(page)).toBe('ab');
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+});
+
+test('a cleared queue can be brought back', async ({ page }) => {
+  await openWith(page, [A, B, C], 1);
+  await page.getByRole('button', { name: 'Open Manual Input' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear' }).click();
+  await expect(page.locator('.queue-item')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => session(page)).toEqual(['abc', 1]);
+  expect(await loaded(page)).toBe('bb');
+});

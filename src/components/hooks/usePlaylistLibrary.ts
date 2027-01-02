@@ -10,6 +10,7 @@ import {
   listImportedPlaylists,
   removeItemFromImportedPlaylist,
   renameImportedPlaylist,
+  restoreImportedPlaylist,
   syncImportedPlaylist,
   saveImportedPlaylist
 } from '../../utils/importedPlaylistsDb';
@@ -37,6 +38,7 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
   const manualInput = usePlaylistStore((state) => state.manualInput);
   const setStatus = usePlaylistStore((state) => state.setStatus);
   const updateMessage = usePlaylistStore((state) => state.updateMessage);
+  const offerUndo = usePlaylistStore((state) => state.offerUndo);
   const [importedPlaylists, setImportedPlaylists] = useState<ImportedPlaylistSummary[]>([]);
   const [queueSourcePlaylist, setQueueSourcePlaylist] = useState<{
     id: string;
@@ -85,8 +87,6 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
     },
     [setQueueAndPlay]
   );
-
-  const forgetQueueSource = useCallback(() => setQueueSourcePlaylist(null), []);
 
   // yt-dlp reports null/placeholder titles for deleted videos, so reuse titles from earlier imports.
   const restoreSavedTitles = useCallback(async (items: VideoItem[]): Promise<VideoItem[]> => {
@@ -349,15 +349,30 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
     (id: string) => {
       void (async () => {
         try {
+          const saved = await getImportedPlaylist(id);
           await deleteImportedPlaylist(id);
           await refreshImportedPlaylists();
           updateMessage('Removed saved imported playlist.', true);
+          if (saved) {
+            offerUndo({
+              text: `Removed the playlist "${saved.name}".`,
+              run: () => {
+                void restoreImportedPlaylist(saved)
+                  .then(refreshImportedPlaylists)
+                  .then(() => updateMessage(`Restored "${saved.name}".`, true))
+                  .catch((error) =>
+                    updateMessage(`Could not restore the playlist: ${String(error)}`)
+                  );
+              },
+              affectsQueue: false
+            });
+          }
         } catch (error) {
           updateMessage(`Could not remove saved playlist: ${String(error)}`);
         }
       })();
     },
-    [refreshImportedPlaylists, updateMessage]
+    [offerUndo, refreshImportedPlaylists, updateMessage]
   );
 
   const handleRenameImportedPlaylist = useCallback(
@@ -517,28 +532,47 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
             videoId
           );
           await refreshImportedPlaylists();
-          if (removed > 0) {
+          const setInSource = (isIncluded: boolean) =>
             setQueueSourcePlaylist((current) => {
               if (!current || current.id !== queueSourcePlaylist.id) {
                 return current;
               }
               const videoIds = new Set(current.videoIds);
-              videoIds.delete(videoId);
+              if (isIncluded) {
+                videoIds.add(videoId);
+              } else {
+                videoIds.delete(videoId);
+              }
               return { ...current, videoIds };
+            });
+          if (removed.length) {
+            setInSource(false);
+            offerUndo({
+              text: `Removed a song from "${summary.name}".`,
+              run: () => {
+                void addItemsToImportedPlaylist(summary.id, [removed[0].item], removed[0].index)
+                  .then(() => {
+                    setInSource(true);
+                    return refreshImportedPlaylists();
+                  })
+                  .then(() => updateMessage(`Restored the song in "${summary.name}".`, true))
+                  .catch((error) => updateMessage(`Could not restore the song: ${String(error)}`));
+              },
+              affectsQueue: false
             });
           }
           updateMessage(
-            removed > 0
+            removed.length
               ? `Removed song from "${summary.name}".`
               : `Song was not in "${summary.name}".`,
-            removed > 0
+            removed.length > 0
           );
         } catch (error) {
           updateMessage(`Could not remove song from playlist: ${String(error)}`);
         }
       })();
     },
-    [queueSourcePlaylist, refreshImportedPlaylists, updateMessage]
+    [offerUndo, queueSourcePlaylist, refreshImportedPlaylists, updateMessage]
   );
 
   return {
@@ -547,7 +581,7 @@ export function usePlaylistLibrary({ setQueueAndPlay, addToQueue }: UsePlaylistL
     handleYtdlpFileChange,
     handleHtmlFileChange,
     queueSourcePlaylist,
-    forgetQueueSource,
+    setQueueSourcePlaylist,
     removeQueueItemFromSavedPlaylist,
     importedPlaylists,
     handleImportYtdlp,

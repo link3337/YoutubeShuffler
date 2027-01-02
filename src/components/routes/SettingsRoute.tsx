@@ -19,6 +19,7 @@ export default function SettingsRoute() {
     connectTwitchChat,
     disconnectTwitchChat,
     overlayPath,
+    overlayPreview,
     overlayOptions,
     setOverlayOptions,
     nowPlayingFolder,
@@ -59,6 +60,7 @@ export default function SettingsRoute() {
         {!isWebNowPlayingMode && (
           <OverlayCard
             overlayPath={overlayPath}
+            preview={overlayPreview}
             options={overlayOptions}
             onOptionsChange={setOverlayOptions}
           />

@@ -4,7 +4,7 @@ import type {
   ImportedPlaylistSummary,
   VideoItem
 } from '../types';
-import { collectVideoIds, findNewItems } from './queue';
+import { collectVideoIds, findNewItems, type RemovedItem } from './queue';
 import { isPrivateVideoTitle, sanitizeTitleForTextFile } from './playlist';
 
 const DB_NAME = 'ytpl_media_db';
@@ -162,9 +162,18 @@ export async function deleteImportedPlaylist(id: string): Promise<void> {
   await requestToPromise(store.delete(id));
 }
 
+/** Puts a deleted playlist back. */
+export async function restoreImportedPlaylist(record: ImportedPlaylistRecord): Promise<void> {
+  const db = await getDb();
+  const store = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME);
+  await requestToPromise(store.put(record));
+}
+
+/** Adds to the end, or at `index`. */
 export async function addItemsToImportedPlaylist(
   id: string,
-  items: VideoItem[]
+  items: VideoItem[],
+  index?: number
 ): Promise<{ summary: ImportedPlaylistSummary; added: number }> {
   const db = await getDb();
   const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -179,7 +188,7 @@ export async function addItemsToImportedPlaylist(
 
   const existingIds = new Set(record.items.map((item) => item.videoId));
   const fresh = items.filter((item) => item.videoId && !existingIds.has(item.videoId));
-  record.items = [...record.items, ...fresh];
+  record.items = record.items.toSpliced(index ?? record.items.length, 0, ...fresh);
   record.itemCount = record.items.length;
   await requestToPromise(store.put(record));
   return { summary: toSummary(record), added: fresh.length };
@@ -214,7 +223,7 @@ export async function syncImportedPlaylist(
 export async function removeItemFromImportedPlaylist(
   id: string,
   videoId: string
-): Promise<{ summary: ImportedPlaylistSummary; removed: number }> {
+): Promise<{ summary: ImportedPlaylistSummary; removed: RemovedItem[] }> {
   const db = await getDb();
   const tx = db.transaction(STORE_NAME, 'readwrite');
   const store = tx.objectStore(STORE_NAME);
@@ -227,8 +236,10 @@ export async function removeItemFromImportedPlaylist(
   }
 
   const remaining = record.items.filter((item) => item.videoId !== videoId);
-  const removed = record.items.length - remaining.length;
-  if (removed > 0) {
+  const removed = record.items.flatMap((item, index) =>
+    item.videoId === videoId ? [{ index, item }] : []
+  );
+  if (removed.length) {
     record.items = remaining;
     record.itemCount = remaining.length;
     await requestToPromise(store.put(record));

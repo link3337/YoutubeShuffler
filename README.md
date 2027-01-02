@@ -14,6 +14,7 @@ Shuffle YouTube playlists, manage the queue, and take song requests from Twitch 
 
 - **Shuffle** whole playlists, and optionally reshuffle each time the queue ends
 - **Save, refresh and share** playlists
+- **Undo** for removed songs, removed playlists and a cleared queue
 - **Twitch song requests** with per-command permissions and request limits
 - **OBS output** as a now-playing overlay or a text file
 - **Themes** with any accent color, in dark and light mode
@@ -114,9 +115,9 @@ Shows the thumbnail, title, artist and requester of the current song.
 
 1. In OBS, add a **Browser** source and tick **Local file**.
 2. Choose the file shown under **Settings** > **OBS overlay**.
-3. Set the size to about 600 × 120.
+3. Set the size to about 600 × 160.
 
-Everything except the title can be switched off in the same card. It can also use the colors of the app theme, which you choose under **Settings** > **Appearance**.
+Everything except the title can be switched off in the same card, which also has a live preview. Turn on **Show a progress bar** and **Show the next song** to add those. The overlay can also use the colors of the app theme, which you choose under **Settings** > **Appearance**.
 
 ### Text file
 

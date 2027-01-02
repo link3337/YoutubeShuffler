@@ -273,3 +273,21 @@ test('a playlist saved without its link asks for it once', async ({ page }) => {
   await refresh.click();
   await expect(page.getByText('Already up to date.').first()).toBeVisible();
 });
+
+test('a removed playlist can be brought back', async ({ page }) => {
+  await page.goto('/home');
+  await page.locator('input[type="file"][accept*=".json"]').setInputFiles({
+    name: 'Mix.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ entries: [{ id: 'ooooooooooo', title: 'Old song' }] }))
+  });
+  const playlist = page.getByRole('checkbox', { name: 'Mix' });
+  await expect(playlist).toBeVisible();
+  await page.locator('.saved-playlist').getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(playlist).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(playlist).toBeVisible();
+  await expect(page.getByText(/^1 items/)).toBeVisible();
+});

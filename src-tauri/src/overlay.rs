@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
 const PAGE: &str = include_str!("../overlay/overlay.html");
+const RENDER: &str = include_str!("../overlay/render.js");
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -15,9 +16,11 @@ pub struct Song {
     title: String,
     artist: String,
     requested_by: String,
+    next: String,
     show_thumbnail: bool,
     /// The page uses its own colors without these.
     colors: Option<Colors>,
+    progress: Option<Progress>,
 }
 
 /// CSS colors of the app theme.
@@ -26,6 +29,15 @@ pub struct Colors {
     background: String,
     text: String,
     accent: String,
+}
+
+/// Where playback was at the time `at`, in milliseconds since 1970.
+#[derive(Deserialize, Serialize)]
+pub struct Progress {
+    position: f64,
+    duration: f64,
+    playing: bool,
+    at: f64,
 }
 
 /// Shows a song, or hides the overlay. Returns the path of the page.
@@ -42,9 +54,14 @@ pub fn write(app: &AppHandle, song: Option<&Song>) -> Result<PathBuf, String> {
         .join("overlay");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
 
+    // The app imports render.js as a module, which OBS cannot load from a local file.
+    let html = PAGE.replace(
+        "/* render.js */",
+        &RENDER.replace("export function", "function"),
+    );
     let page = folder.join("overlay.html");
-    if fs::read_to_string(&page).ok().as_deref() != Some(PAGE) {
-        fs::write(&page, PAGE).map_err(|e| e.to_string())?;
+    if fs::read_to_string(&page).ok().as_deref() != Some(html.as_str()) {
+        fs::write(&page, &html).map_err(|e| e.to_string())?;
     }
 
     // JSON is also valid JavaScript, so titles cannot break out of it.

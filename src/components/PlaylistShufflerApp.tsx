@@ -13,11 +13,13 @@ import type { ImportedPlaylistSummary, MessageState, VideoItem } from '../types'
 import { useChatCommands } from './hooks/useChatCommands';
 import { useMediaControls } from './hooks/useMediaControls';
 import { useNowPlayingOutput } from './hooks/useNowPlayingOutput';
+import type { OverlaySong } from '../../src-tauri/overlay/render.js';
 import { useOverlay, type OverlayOptions } from './hooks/useOverlay';
 import { usePlaylistLibrary } from './hooks/usePlaylistLibrary';
 import { useQueuePlayer } from './hooks/useQueuePlayer';
 import { useTwitchRequests } from './hooks/useTwitchRequests';
 import { PlayerQueueSection } from './PlayerQueueSection';
+import { UndoToast } from './UndoToast';
 
 type PlaylistShufflerAppProps = {
   isDarkMode: boolean;
@@ -65,6 +67,7 @@ export type PlaylistShufflerOutletContext = {
   overlayPath: string;
   overlayOptions: OverlayOptions;
   setOverlayOptions: (options: OverlayOptions) => void;
+  overlayPreview: OverlaySong;
   nowPlayingFolder: string;
   nowPlayingFilePath: string;
   isWebNowPlayingMode: boolean;
@@ -97,12 +100,13 @@ export default function PlaylistShufflerApp({
   const message = usePlaylistStore((state) => state.message);
   const nowPlaying = usePlaylistStore(selectNowPlaying);
   const updateMessage = usePlaylistStore((state) => state.updateMessage);
+  const offerUndo = usePlaylistStore((state) => state.offerUndo);
 
   const { writeNowPlaying, ...nowPlayingOutput } = useNowPlayingOutput();
   const player = useQueuePlayer(writeNowPlaying);
   const library = usePlaylistLibrary(player);
   const overlay = useOverlay();
-  const { queueSourcePlaylist, forgetQueueSource } = library;
+  const { queueSourcePlaylist, setQueueSourcePlaylist } = library;
   const { clearQueue } = player;
 
   useMediaControls({ nowPlaying, ...player });
@@ -115,9 +119,17 @@ export default function PlaylistShufflerApp({
   });
 
   const handleClear = useCallback(() => {
-    clearQueue();
-    forgetQueueSource();
-  }, [clearQueue, forgetQueueSource]);
+    const restoreQueue = clearQueue();
+    setQueueSourcePlaylist(null);
+    offerUndo({
+      text: 'Cleared the queue.',
+      run: () => {
+        restoreQueue();
+        setQueueSourcePlaylist(queueSourcePlaylist);
+      },
+      affectsQueue: true
+    });
+  }, [clearQueue, offerUndo, queueSourcePlaylist, setQueueSourcePlaylist]);
 
   const outletContext: PlaylistShufflerOutletContext = {
     ...player,
@@ -173,6 +185,8 @@ export default function PlaylistShufflerApp({
       </Box>
 
       <Outlet context={outletContext} />
+
+      <UndoToast />
 
       <div className="hidden-inputs">
         <input
