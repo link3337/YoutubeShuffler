@@ -1,9 +1,11 @@
 import { rgba, useComputedColorScheme, useMantineTheme } from '@mantine/core';
+import { listen } from '@tauri-apps/api/event';
 import { useEffect, useMemo, useState } from 'react';
 import type { OverlaySong } from '../../../src-tauri/overlay/render.js';
 import { usePlaylistStore } from '../../stores/playlistStore';
 import { fetchChannelName, pickArtist } from '../../utils/artist';
 import { getUpNextTitle, parseRequestTitle } from '../../utils/queue';
+import { getGifSpeed, loadSongTempos, saveSongTempo } from '../../utils/songTempo';
 import { isTauriRuntime, safeInvoke } from '../../utils/tauri';
 
 const STORAGE_KEY = 'ytpl_overlay_options';
@@ -81,6 +83,9 @@ export function useOverlay() {
       ? `dancing.gif?${overlayOptions.gifVersion}`
       : '';
   const dancing = usePlaylistStore((state) => Boolean(gif && state.progress?.playing));
+  const [tempos, setTempos] = useState(loadSongTempos);
+  const bpm = videoId ? tempos[videoId] : undefined;
+  const gifSpeed = getGifSpeed(bpm);
   const next = usePlaylistStore((state) =>
     overlayOptions.next && !state.loopCurrentSong
       ? getUpNextTitle(state.queue, state.currentIndex, state.reshuffleAtEnd)
@@ -124,7 +129,8 @@ export function useOverlay() {
             colors: overlayColors,
             progress,
             gif,
-            dancing
+            dancing,
+            gifSpeed
           }
         : null;
       setShownSong(song);
@@ -138,7 +144,31 @@ export function useOverlay() {
     return () => {
       outdated = true;
     };
-  }, [dancing, gif, next, overlayColors, overlayOptions, progress, title, videoId]);
+  }, [dancing, gif, gifSpeed, next, overlayColors, overlayOptions, progress, title, videoId]);
+
+  useEffect(() => {
+    if (!isTauriRuntime() || !dancing) {
+      return;
+    }
+    const follow = (song: { videoId: string; findTempo: boolean } | null) =>
+      safeInvoke('follow_sound', { song }).catch((error) =>
+        console.warn('The overlay cannot follow the sound', error)
+      );
+    // Not measured again, because that would undo a correction.
+    void follow({ videoId, findTempo: !loadSongTempos()[videoId] });
+    return () => void follow(null);
+  }, [dancing, videoId]);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    const listening = listen<{ videoId: string; bpm: number }>('song-tempo', ({ payload }) =>
+      setTempos(saveSongTempo(payload.videoId, payload.bpm))
+    );
+    listening.catch((error) => console.warn('Could not listen for the tempo', error));
+    return () => void listening.then((stop) => stop()).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (!isTauriRuntime() || !gif) {
@@ -164,7 +194,8 @@ export function useOverlay() {
         colors: overlayColors,
         progress: overlayOptions.progress ? SAMPLE_PROGRESS : null,
         gif,
-        dancing: true
+        dancing: true,
+        gifSpeed: 1
       },
     [gif, overlayColors, overlayOptions, shownSong]
   );
@@ -192,6 +223,8 @@ export function useOverlay() {
     setOverlayOptions,
     overlayPreview,
     gifPreviewUrl,
-    chooseOverlayGif
+    chooseOverlayGif,
+    songTempo: gif ? bpm : undefined,
+    setSongTempo: (value: number) => setTempos(saveSongTempo(videoId, value))
   };
 }

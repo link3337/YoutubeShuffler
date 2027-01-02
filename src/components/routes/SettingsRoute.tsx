@@ -22,6 +22,8 @@ export default function SettingsRoute() {
     overlayPreview,
     gifPreviewUrl,
     chooseOverlayGif,
+    songTempo,
+    setSongTempo,
     overlayOptions,
     setOverlayOptions,
     nowPlayingFolder,
@@ -65,6 +67,8 @@ export default function SettingsRoute() {
             preview={overlayPreview}
             gifPreviewUrl={gifPreviewUrl}
             onChooseGif={chooseOverlayGif}
+            songTempo={songTempo}
+            onSongTempoChange={setSongTempo}
             options={overlayOptions}
             onOptionsChange={setOverlayOptions}
           />

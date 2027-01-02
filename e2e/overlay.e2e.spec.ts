@@ -19,7 +19,8 @@ const song = {
   colors: null,
   progress: null,
   gif: '',
-  dancing: false
+  dancing: false,
+  gifSpeed: 1
 };
 
 test('the OBS page shows a song, updates it in place and hides it', async ({ page }) => {
@@ -71,6 +72,29 @@ test('the GIF only dances while a song plays', async ({ page }) => {
   await expect(gif).toHaveCSS('opacity', '1');
   await show(null);
   await expect(gif).toHaveCSS('opacity', '0');
+});
+
+test('the GIF bounces with the sound in OBS', async ({ page }) => {
+  let level = '0.00';
+  // OBS gives local files this address, which may not connect to the app.
+  await page.route('http://absolute/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    const scripts: Record<string, string> = {
+      '/now-playing.js': `showSong(${JSON.stringify({ ...song, gif: GIF, dancing: true })}, '__VERSION__')`,
+      '/level.js': `showLevel(${level});`
+    };
+    return pathname in scripts
+      ? route.fulfill({ contentType: 'text/javascript', body: scripts[pathname] })
+      : route.fulfill({ contentType: 'text/html', body: overlayPage });
+  });
+  await page.goto('http://absolute/overlay.html');
+  const gif = page.locator('#gif');
+  await expect(gif).toHaveCSS('opacity', '1');
+  await expect(gif).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+  level = '1.00';
+  await expect(gif).toHaveCSS('transform', 'matrix(1.08, 0, 0, 1.08, 0, -14)');
+  level = '0.00';
+  await expect(gif).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
 });
 
 test('a GIF can be chosen for the overlay', async ({ page }) => {

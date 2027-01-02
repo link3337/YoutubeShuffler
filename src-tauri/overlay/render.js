@@ -28,7 +28,7 @@ export function renderOverlay(
   };
   setImage('thumbnail', song.showThumbnail ? thumbnailUrl : '');
   setImage('gif', song.gif && gifUrl);
-  byId('gif').classList.toggle('dancing', song.dancing);
+  byId('row').classList.toggle('dancing', song.dancing);
 
   const { background = '', text = '', accent = '' } = song.colors ?? {};
   const card = byId('card');

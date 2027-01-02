@@ -13,10 +13,15 @@
     object-fit: contain;
     flex: none;
     opacity: 0;
-    transition: opacity 0.4s;
+    /* The page sets --level from 0 to 1 with the sound. */
+    transform: translateY(calc(-14px * var(--level, 0))) scale(calc(1 + 0.08 * var(--level, 0)));
+    transform-origin: bottom;
+    transition:
+      opacity 0.4s,
+      transform 0.05s linear;
   }
   /* Keeps its place while paused, so the card does not change its size. */
-  #card.visible ~ #gif.dancing {
+  .dancing #card.visible ~ #gif {
     opacity: 1;
   }
   body,
@@ -117,6 +122,10 @@
   let latest = null;
   let fade = 0;
 
+  function showLevel(level) {
+    document.getElementById('gif').style.setProperty('--level', level);
+  }
+
   function showSong(song, version) {
     // The app was updated and has replaced this page. OBS would keep the old one.
     if (version !== VERSION) {
@@ -141,14 +150,17 @@
     }, 400);
   }
 
-  function refresh() {
+  /** Runs a file of the app again and again. */
+  function refresh(name, getDelay) {
     const script = document.createElement('script');
-    script.src = `now-playing.js?${Date.now()}`;
+    script.src = `${name}?${Date.now()}`;
     script.onload = script.onerror = () => {
       script.remove();
-      setTimeout(refresh, 1000);
+      setTimeout(refresh, getDelay(), name, getDelay);
     };
     document.body.append(script);
   }
-  refresh();
+  refresh('now-playing.js', () => 1000);
+  // Holds the strength of the bass. Other systems than Windows do not write it.
+  refresh('level.js', () => (latest?.dancing ? 25 : 1000));
 </script>

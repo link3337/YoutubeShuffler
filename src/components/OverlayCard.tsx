@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { OverlaySong } from '../../src-tauri/overlay/render.js';
 import copyTextToClipboard from '../utils/util';
 import type { OverlayOptions } from './hooks/useOverlay';
+import { isPossibleTempo } from '../utils/songTempo';
 import { CardTitle } from './CardTitle';
 import { OverlayPreview } from './OverlayPreview';
 
@@ -12,6 +13,9 @@ type OverlayCardProps = {
   preview: OverlaySong;
   gifPreviewUrl: string;
   onChooseGif: () => Promise<string>;
+  /** Beats per minute of the current song, once known. */
+  songTempo: number | undefined;
+  onSongTempoChange: (bpm: number) => void;
   options: OverlayOptions;
   onOptionsChange: (options: OverlayOptions) => void;
 };
@@ -33,6 +37,8 @@ export function OverlayCard({
   preview,
   gifPreviewUrl,
   onChooseGif,
+  songTempo,
+  onSongTempoChange,
   options,
   onOptionsChange
 }: OverlayCardProps) {
@@ -85,6 +91,28 @@ export function OverlayCard({
             Choose GIF
           </Button>
         </Group>
+        {songTempo && (
+          <Group gap="xs">
+            <Text size="sm">
+              The GIF dances to {Math.round(songTempo)} BPM. Too fast or too slow for this song?
+            </Text>
+            {[
+              { label: '½×', name: 'Half the tempo', bpm: songTempo / 2 },
+              { label: '2×', name: 'Double the tempo', bpm: songTempo * 2 }
+            ].map(({ label, name, bpm }) => (
+              <Button
+                key={name}
+                size="compact-sm"
+                variant="default"
+                aria-label={name}
+                disabled={!isPossibleTempo(bpm)}
+                onClick={() => onSongTempoChange(bpm)}
+              >
+                {label}
+              </Button>
+            ))}
+          </Group>
+        )}
         {gifError && (
           <Text size="sm" c="red">
             {gifError}

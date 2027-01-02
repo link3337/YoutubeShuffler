@@ -9,7 +9,13 @@ const R = request('rrrrrrrrrrr');
 
 declare global {
   interface Window {
-    player: { loaded: string[]; playing: boolean; ended: () => void; error: () => void };
+    player: {
+      loaded: string[];
+      playing: boolean;
+      started: () => void;
+      ended: () => void;
+      error: () => void;
+    };
   }
 }
 
@@ -29,6 +35,7 @@ async function openWith(page: Page, queue: object[], currentIndex: number) {
           window.player = {
             loaded: [],
             playing: false,
+            started: () => state(1),
             ended: () => state(0),
             error: () => options.events.onError()
           };
@@ -46,6 +53,9 @@ async function openWith(page: Page, queue: object[], currentIndex: number) {
         }
         stopVideo() {
           window.player.playing = false;
+        }
+        getDuration() {
+          return 200;
         }
         getPlayerState() {
           return window.player.playing ? 1 : 2;
@@ -236,4 +246,46 @@ test('the text file for OBS is blank once the queue is empty', async ({ page }) 
   await expect.poll(lastTitle).toBe('');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(lastTitle).toContain('Now: ');
+});
+
+test('the tempo of a song is remembered and can be corrected', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('ytpl_overlay_options', JSON.stringify({ gif: true, gifVersion: 1 }));
+    const followed: unknown[] = [];
+    const speeds: number[] = [];
+    const handlers: Record<string, (event: unknown) => void> = {};
+    const callbacks: Array<(event: unknown) => void> = [];
+    Object.assign(window, {
+      followed,
+      speeds,
+      sendTempo: (payload: unknown) => handlers['song-tempo']({ payload }),
+      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
+      __TAURI_INTERNALS__: {
+        transformCallback: (callback: (event: unknown) => void) => callbacks.push(callback) - 1,
+        invoke: async (command: string, args: any) => {
+          if (command === 'plugin:event|listen') handlers[args.event] = callbacks[args.handler];
+          if (command === 'follow_sound') followed.push(args.song);
+          if (command === 'update_overlay' && args.song) speeds.push(args.song.gifSpeed);
+          if (command === 'load_overlay_gif') return new ArrayBuffer(0);
+          return 0;
+        }
+      }
+    });
+  });
+  await openWith(page, [R], 0);
+  await page.evaluate(() => window.player.started());
+  const last = (name: string) => page.evaluate((key) => (window as any)[key].at(-1), name);
+  await expect.poll(() => last('followed')).toEqual({ videoId: R.videoId, findTempo: true });
+  await expect.poll(() => last('speeds')).toBe(1);
+
+  await page.evaluate((videoId) => (window as any).sendTempo({ videoId, bpm: 90 }), R.videoId);
+  await expect.poll(() => last('speeds')).toBe(0.75);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByText('dances to 90 BPM')).toBeVisible();
+  await page.getByRole('button', { name: 'Double the tempo' }).click();
+  await expect.poll(() => last('speeds')).toBe(1.5);
+  await expect(page.getByRole('button', { name: 'Double the tempo' })).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('ytpl_song_tempos'))).toBe(
+    JSON.stringify({ [R.videoId]: 180 })
+  );
 });

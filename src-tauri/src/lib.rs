@@ -1,5 +1,8 @@
 mod export;
+mod gif;
 mod overlay;
+#[cfg(windows)]
+mod sound;
 mod twitch_token;
 mod ytdlp;
 
@@ -43,6 +46,23 @@ fn write_now_playing(title: String, path: Option<String>) -> Result<(), String> 
     fs::write(&out_path, format!("{clean}\n")).map_err(|e| e.to_string())?;
     Ok(())
 }
+
+/// Makes the overlay follow the sound of a song, or stops that. Only Windows can do this.
+#[cfg(windows)]
+#[tauri::command]
+fn follow_sound(
+    window: tauri::WebviewWindow,
+    song: Option<sound::PlayingSong>,
+) -> Result<(), String> {
+    match window.try_state::<sound::Sound>() {
+        Some(sound) => sound.follow(&window, song).map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+fn follow_sound() {}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -99,11 +119,23 @@ pub fn run() {
                     log::warn!("media key {key} is unavailable: {error}");
                 }
             }
+
+            #[cfg(windows)]
+            {
+                let level_path = overlay::folder(app.handle())?.join("level.js");
+                match sound::start(app.handle().clone(), &level_path) {
+                    Ok(sound) => {
+                        app.manage(sound);
+                    }
+                    Err(error) => log::warn!("the overlay cannot follow the sound: {error}"),
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             write_now_playing,
             log_info,
+            follow_sound,
             export::save_export,
             overlay::update_overlay,
             overlay::choose_overlay_gif,

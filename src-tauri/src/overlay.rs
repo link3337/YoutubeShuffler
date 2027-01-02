@@ -1,16 +1,17 @@
-//! A now-playing page for OBS. It is a local file rather than a web server, so the app does not
-//! have to open a port.
+//! A now-playing page for OBS. It is a local file rather than a web server, so its address stays
+//! the same and it works before the app has started.
 
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::{ipc::Response, AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 const PAGE: &str = include_str!("../overlay/overlay.html");
 const RENDER: &str = include_str!("../overlay/render.js");
 const GIF_NAME: &str = "dancing.gif";
+const PACED_GIF_PREFIX: &str = "dancing-";
 const MAX_GIF_BYTES: u64 = 20 * 1024 * 1024;
 
 #[derive(Deserialize, Serialize)]
@@ -27,6 +28,7 @@ pub struct Song {
     progress: Option<Progress>,
     gif: String,
     dancing: bool,
+    gif_speed: f64,
 }
 
 /// CSS colors of the app theme.
@@ -74,7 +76,9 @@ pub fn choose_overlay_gif(window: tauri::WebviewWindow) -> Result<bool, String> 
     if !contents.starts_with(b"GIF8") {
         return Err("This file is not a GIF.".into());
     }
-    fs::write(folder(window.app_handle())?.join(GIF_NAME), contents).map_err(|e| e.to_string())?;
+    let folder = folder(window.app_handle())?;
+    fs::write(folder.join(GIF_NAME), contents).map_err(|e| e.to_string())?;
+    remove_paced_gifs(&folder);
     Ok(true)
 }
 
@@ -86,7 +90,7 @@ pub fn load_overlay_gif(app: AppHandle) -> Result<Response, String> {
         .map_err(|e| e.to_string())
 }
 
-fn folder(app: &AppHandle) -> Result<PathBuf, String> {
+pub fn folder(app: &AppHandle) -> Result<PathBuf, String> {
     let folder = app
         .path()
         .app_local_data_dir()
@@ -94,6 +98,35 @@ fn folder(app: &AppHandle) -> Result<PathBuf, String> {
         .join("overlay");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     Ok(folder)
+}
+
+/// Returns the name of a copy that plays at this speed. Without one, the GIF keeps its own speed.
+fn gif_with_speed(folder: &Path, speed: f64) -> Option<String> {
+    let percent = (speed * 100.0).round();
+    if percent == 100.0 {
+        return None;
+    }
+    let name = format!("{PACED_GIF_PREFIX}{percent}.gif");
+    let path = folder.join(&name);
+    if !path.exists() {
+        let gif = fs::read(folder.join(GIF_NAME)).ok()?;
+        let paced = crate::gif::with_speed(&gif, percent / 100.0)?;
+        remove_paced_gifs(folder);
+        fs::write(path, paced).ok()?;
+    }
+    Some(name)
+}
+
+fn remove_paced_gifs(folder: &Path) {
+    for file in fs::read_dir(folder).into_iter().flatten().flatten() {
+        if file
+            .file_name()
+            .to_string_lossy()
+            .starts_with(PACED_GIF_PREFIX)
+        {
+            let _ = fs::remove_file(file.path());
+        }
+    }
 }
 
 pub fn write(app: &AppHandle, song: Option<&Song>) -> Result<PathBuf, String> {
@@ -116,7 +149,16 @@ pub fn write(app: &AppHandle, song: Option<&Song>) -> Result<PathBuf, String> {
     }
 
     // JSON is also valid JavaScript, so titles cannot break out of it.
-    let json = serde_json::to_string(&song).map_err(|e| e.to_string())?;
+    let mut song = serde_json::to_value(song).map_err(|e| e.to_string())?;
+    if let Some(name) = song["gif"]
+        .as_str()
+        .and_then(|gif| gif.strip_prefix(GIF_NAME))
+        .zip(song["gifSpeed"].as_f64())
+        .and_then(|(version, speed)| Some(gif_with_speed(&folder, speed)? + version))
+    {
+        song["gif"] = name.into();
+    }
+    let json = song.to_string();
     fs::write(
         folder.join("now-playing.js"),
         format!("showSong({json}, \"{version}\");\n"),

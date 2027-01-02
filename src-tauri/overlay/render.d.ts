@@ -20,6 +20,8 @@ export type OverlaySong = {
   /** File next to the page, or '' for none. */
   gif: string;
   dancing: boolean;
+  /** 1 is the GIF's own speed. */
+  gifSpeed: number;
 };
 
 export function renderOverlay(
