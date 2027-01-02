@@ -31,8 +31,6 @@ const MIN_STRONGEST: f64 = 6.0;
 const STRONGEST_FALLS: f64 = 0.995;
 /// As a share of the strongest recent hit.
 const MIN_HIT: f64 = 0.15;
-/// Below 1, so that weaker hits are visible as well.
-const HIT_EXPONENT: f64 = 0.6;
 const LEVEL_FALLS: f64 = 0.85;
 
 pub struct Hits {
@@ -83,11 +81,7 @@ impl Hits {
         // Relative to recent hits, so the volume of the player does not matter.
         self.strongest = hit.max(self.strongest * STRONGEST_FALLS).max(MIN_STRONGEST);
         let hit = hit / self.strongest;
-        let jump = if hit > MIN_HIT {
-            hit.powf(HIT_EXPONENT)
-        } else {
-            0.0
-        };
+        let jump = if hit > MIN_HIT { hit } else { 0.0 };
         self.level = jump.max(self.level * LEVEL_FALLS);
         Some(self.level)
     }
