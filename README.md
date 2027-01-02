@@ -117,7 +117,7 @@ Shows the thumbnail, title, artist and requester of the current song.
 2. Choose the file shown under **Settings** > **OBS overlay**.
 3. Set the size to about 600 × 160.
 
-Everything except the title can be switched off in the same card, which also has a live preview. Turn on **Show a progress bar** and **Show the next song** to add those. The overlay can also use the colors of the app theme, which you choose under **Settings** > **Appearance**.
+Everything except the title can be switched off in the same card, which also has a live preview. Turn on **Show a progress bar** and **Show the next song** to add those, or **Choose GIF** to have one dance next to the song while it plays. The overlay can also use the colors of the app theme, which you choose under **Settings** > **Appearance**.
 
 ### Text file
 

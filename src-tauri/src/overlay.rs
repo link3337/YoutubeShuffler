@@ -5,10 +5,13 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
-use tauri::{AppHandle, Manager};
+use tauri::{ipc::Response, AppHandle, Manager};
+use tauri_plugin_dialog::DialogExt;
 
 const PAGE: &str = include_str!("../overlay/overlay.html");
 const RENDER: &str = include_str!("../overlay/render.js");
+const GIF_NAME: &str = "dancing.gif";
+const MAX_GIF_BYTES: u64 = 20 * 1024 * 1024;
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +25,8 @@ pub struct Song {
     /// The page uses its own colors without these.
     colors: Option<Colors>,
     progress: Option<Progress>,
+    gif: String,
+    dancing: bool,
 }
 
 /// CSS colors of the app theme.
@@ -47,13 +52,52 @@ pub fn update_overlay(app: AppHandle, song: Option<Song>) -> Result<String, Stri
     write(&app, song.as_ref()).map(|page| page.display().to_string())
 }
 
-pub fn write(app: &AppHandle, song: Option<&Song>) -> Result<PathBuf, String> {
+/// Asks for a GIF and copies it next to the page, as `GIF_NAME`. Returns whether one was chosen.
+#[tauri::command(async)]
+pub fn choose_overlay_gif(window: tauri::WebviewWindow) -> Result<bool, String> {
+    let Some(file) = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter("GIF", &["gif"])
+        .blocking_pick_file()
+    else {
+        return Ok(false);
+    };
+
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    let size = fs::metadata(&path).map_err(|e| e.to_string())?.len();
+    if size > MAX_GIF_BYTES {
+        return Err("Choose a GIF of at most 20 MB.".into());
+    }
+    let contents = fs::read(&path).map_err(|e| e.to_string())?;
+    if !contents.starts_with(b"GIF8") {
+        return Err("This file is not a GIF.".into());
+    }
+    fs::write(folder(window.app_handle())?.join(GIF_NAME), contents).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// Returns the chosen GIF for the preview in the app.
+#[tauri::command(async)]
+pub fn load_overlay_gif(app: AppHandle) -> Result<Response, String> {
+    fs::read(folder(&app)?.join(GIF_NAME))
+        .map(Response::new)
+        .map_err(|e| e.to_string())
+}
+
+fn folder(app: &AppHandle) -> Result<PathBuf, String> {
     let folder = app
         .path()
         .app_local_data_dir()
         .map_err(|e| e.to_string())?
         .join("overlay");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    Ok(folder)
+}
+
+pub fn write(app: &AppHandle, song: Option<&Song>) -> Result<PathBuf, String> {
+    let folder = folder(app)?;
 
     // The app imports render.js as a module, which OBS cannot load from a local file.
     let html = PAGE.replace(

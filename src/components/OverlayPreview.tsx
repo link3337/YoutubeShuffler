@@ -11,7 +11,7 @@ const THUMBNAIL = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#777"/><path d="M6.5 2.5v4l3.5-2z" fill="#fff"/></svg>'
 )}`;
 
-export function OverlayPreview({ song }: { song: OverlaySong }) {
+export function OverlayPreview({ song, gifUrl }: { song: OverlaySong; gifUrl: string }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -27,14 +27,14 @@ export function OverlayPreview({ song }: { song: OverlaySong }) {
       root.getElementById('card')?.classList.add('visible');
     }
 
-    const render = () => renderOverlay(root, song, THUMBNAIL);
+    const render = () => renderOverlay(root, song, THUMBNAIL, gifUrl);
     render();
     if (!song.progress?.playing) {
       return;
     }
     const timer = setInterval(render, 1000);
     return () => clearInterval(timer);
-  }, [song]);
+  }, [gifUrl, song]);
 
   return (
     <div className="overlay-preview">

@@ -106,6 +106,8 @@ pub fn run() {
             log_info,
             export::save_export,
             overlay::update_overlay,
+            overlay::choose_overlay_gif,
+            overlay::load_overlay_gif,
             ytdlp::fetch_playlist,
             ytdlp::look_up_video,
             ytdlp::search_song,

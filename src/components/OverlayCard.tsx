@@ -10,11 +10,16 @@ import { OverlayPreview } from './OverlayPreview';
 type OverlayCardProps = {
   overlayPath: string;
   preview: OverlaySong;
+  gifPreviewUrl: string;
+  onChooseGif: () => Promise<string>;
   options: OverlayOptions;
   onOptionsChange: (options: OverlayOptions) => void;
 };
 
-const SWITCHES: Array<{ option: keyof OverlayOptions; label: string }> = [
+const SWITCHES: Array<{
+  option: Exclude<keyof OverlayOptions, 'gif' | 'gifVersion'>;
+  label: string;
+}> = [
   { option: 'thumbnail', label: 'Show the thumbnail' },
   { option: 'artist', label: 'Show the artist' },
   { option: 'requester', label: 'Show who requested the song' },
@@ -23,8 +28,16 @@ const SWITCHES: Array<{ option: keyof OverlayOptions; label: string }> = [
   { option: 'themed', label: 'Use the colors of the app theme' }
 ];
 
-export function OverlayCard({ overlayPath, preview, options, onOptionsChange }: OverlayCardProps) {
+export function OverlayCard({
+  overlayPath,
+  preview,
+  gifPreviewUrl,
+  onChooseGif,
+  options,
+  onOptionsChange
+}: OverlayCardProps) {
   const [copied, setCopied] = useState(false);
+  const [gifError, setGifError] = useState('');
 
   return (
     <Card withBorder>
@@ -46,7 +59,7 @@ export function OverlayCard({ overlayPath, preview, options, onOptionsChange }: 
             {copied ? 'Copied' : 'Copy path'}
           </Button>
         </Group>
-        <OverlayPreview song={preview} />
+        <OverlayPreview song={preview} gifUrl={gifPreviewUrl} />
         {SWITCHES.map(({ option, label }) => (
           <Switch
             key={option}
@@ -57,6 +70,26 @@ export function OverlayCard({ overlayPath, preview, options, onOptionsChange }: 
             }
           />
         ))}
+        <Group gap="sm">
+          <Switch
+            label="Show a dancing GIF while a song plays"
+            checked={options.gif && options.gifVersion > 0}
+            disabled={!options.gifVersion}
+            onChange={(event) => onOptionsChange({ ...options, gif: event.currentTarget.checked })}
+          />
+          <Button
+            size="compact-sm"
+            variant="default"
+            onClick={async () => setGifError(await onChooseGif())}
+          >
+            Choose GIF
+          </Button>
+        </Group>
+        {gifError && (
+          <Text size="sm" c="red">
+            {gifError}
+          </Text>
+        )}
         <Text size="xs" c="dimmed">
           The title is always shown. If it already names the artist, the artist is not repeated.
         </Text>

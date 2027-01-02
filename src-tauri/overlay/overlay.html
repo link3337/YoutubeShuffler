@@ -2,6 +2,23 @@
 <meta charset="utf-8" />
 <title>Now playing</title>
 <style>
+  #row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  #gif {
+    height: 96px;
+    max-width: 40%;
+    object-fit: contain;
+    flex: none;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  /* Keeps its place while paused, so the card does not change its size. */
+  #card.visible ~ #gif.dancing {
+    opacity: 1;
+  }
   body,
   :host {
     display: block;
@@ -18,6 +35,7 @@
     align-items: center;
     gap: 16px;
     box-sizing: border-box;
+    min-width: 0;
     max-width: 100%;
     padding: 12px 20px 12px 12px;
     border-radius: 14px;
@@ -77,14 +95,17 @@
     display: none !important;
   }
 </style>
-<div id="card">
-  <img id="thumbnail" alt="" hidden />
-  <div id="text">
-    <div id="title"></div>
-    <div id="details" hidden></div>
-    <div id="next" hidden></div>
+<div id="row">
+  <div id="card">
+    <img id="thumbnail" alt="" hidden />
+    <div id="text">
+      <div id="title"></div>
+      <div id="details" hidden></div>
+      <div id="next" hidden></div>
+    </div>
+    <div id="progress" hidden></div>
   </div>
-  <div id="progress" hidden></div>
+  <img id="gif" alt="" hidden />
 </div>
 <script>
   /* render.js */

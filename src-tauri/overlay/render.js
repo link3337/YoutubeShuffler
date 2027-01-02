@@ -5,7 +5,8 @@
 export function renderOverlay(
   root,
   song,
-  thumbnailUrl = `https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`
+  thumbnailUrl = `https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`,
+  gifUrl = song.gif
 ) {
   const byId = (id) => root.getElementById(id);
   const setText = (id, text) => {
@@ -18,11 +19,16 @@ export function renderOverlay(
   setText('details', [song.artist, requester].filter(Boolean).join(' · '));
   setText('next', song.next && `Up next: ${song.next}`);
 
-  const thumbnail = byId('thumbnail');
-  thumbnail.hidden = !song.showThumbnail;
-  if (song.showThumbnail && thumbnail.src !== thumbnailUrl) {
-    thumbnail.src = thumbnailUrl;
-  }
+  // Setting the same address again would load the image again.
+  const setImage = (id, url) => {
+    byId(id).hidden = !url;
+    if (url && byId(id).getAttribute('src') !== url) {
+      byId(id).src = url;
+    }
+  };
+  setImage('thumbnail', song.showThumbnail ? thumbnailUrl : '');
+  setImage('gif', song.gif && gifUrl);
+  byId('gif').classList.toggle('dancing', song.dancing);
 
   const { background = '', text = '', accent = '' } = song.colors ?? {};
   const card = byId('card');

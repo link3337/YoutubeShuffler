@@ -15,6 +15,9 @@ export type OverlayOptions = {
   themed: boolean;
   progress: boolean;
   next: boolean;
+  gif: boolean;
+  /** Changes with every chosen GIF, so that OBS loads the new one. 0 without one. */
+  gifVersion: number;
 };
 
 const SAMPLE: Pick<OverlaySong, 'videoId' | 'title' | 'artist' | 'requestedBy'> = {
@@ -32,7 +35,9 @@ function loadOptions(): OverlayOptions {
     requester: true,
     themed: false,
     progress: false,
-    next: false
+    next: false,
+    gif: false,
+    gifVersion: 0
   };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') };
@@ -41,10 +46,25 @@ function loadOptions(): OverlayOptions {
   }
 }
 
+/** As a data URL, because the security policy allows those but not files. */
+async function loadGif(): Promise<string> {
+  const contents = await safeInvoke<ArrayBuffer>('load_overlay_gif');
+  if (!contents) {
+    return '';
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(new Blob([contents], { type: 'image/gif' }));
+  });
+}
+
 /** Keeps the OBS overlay page up to date. Desktop only. */
 export function useOverlay() {
   const [overlayPath, setOverlayPath] = useState('');
   const [overlayOptions, setOptions] = useState(loadOptions);
+  const [gifPreviewUrl, setGifPreviewUrl] = useState('');
   const [shownSong, setShownSong] = useState<OverlaySong | null>(null);
   const videoId = usePlaylistStore((state) => state.nowPlaying.videoId);
   // The title of a request may arrive after the song has started.
@@ -56,6 +76,11 @@ export function useOverlay() {
   const title = queuedTitle ?? fallbackTitle;
   // Not read while they are off, so the page is not rewritten for nothing.
   const progress = usePlaylistStore((state) => (overlayOptions.progress ? state.progress : null));
+  const gif =
+    overlayOptions.gif && overlayOptions.gifVersion
+      ? `dancing.gif?${overlayOptions.gifVersion}`
+      : '';
+  const dancing = usePlaylistStore((state) => Boolean(gif && state.progress?.playing));
   const next = usePlaylistStore((state) =>
     overlayOptions.next && !state.loopCurrentSong
       ? getUpNextTitle(state.queue, state.currentIndex, state.reshuffleAtEnd)
@@ -97,7 +122,9 @@ export function useOverlay() {
             next,
             showThumbnail: overlayOptions.thumbnail,
             colors: overlayColors,
-            progress
+            progress,
+            gif,
+            dancing
           }
         : null;
       setShownSong(song);
@@ -111,7 +138,20 @@ export function useOverlay() {
     return () => {
       outdated = true;
     };
-  }, [next, overlayColors, overlayOptions, progress, title, videoId]);
+  }, [dancing, gif, next, overlayColors, overlayOptions, progress, title, videoId]);
+
+  useEffect(() => {
+    if (!isTauriRuntime() || !gif) {
+      return;
+    }
+    let outdated = false;
+    loadGif()
+      .then((url) => !outdated && setGifPreviewUrl(url))
+      .catch((error) => console.warn('Could not load the GIF', error));
+    return () => {
+      outdated = true;
+    };
+  }, [gif]);
 
   const overlayPreview = useMemo<OverlaySong>(
     () =>
@@ -122,9 +162,11 @@ export function useOverlay() {
         next: overlayOptions.next ? 'Another song' : '',
         showThumbnail: overlayOptions.thumbnail,
         colors: overlayColors,
-        progress: overlayOptions.progress ? SAMPLE_PROGRESS : null
+        progress: overlayOptions.progress ? SAMPLE_PROGRESS : null,
+        gif,
+        dancing: true
       },
-    [overlayColors, overlayOptions, shownSong]
+    [gif, overlayColors, overlayOptions, shownSong]
   );
 
   const setOverlayOptions = (options: OverlayOptions) => {
@@ -132,5 +174,24 @@ export function useOverlay() {
     setOptions(options);
   };
 
-  return { overlayPath, overlayOptions, setOverlayOptions, overlayPreview };
+  /** Returns what went wrong, or '' otherwise. */
+  const chooseOverlayGif = async (): Promise<string> => {
+    try {
+      if (await safeInvoke<boolean>('choose_overlay_gif')) {
+        setOverlayOptions({ ...overlayOptions, gif: true, gifVersion: Date.now() });
+      }
+      return '';
+    } catch (error) {
+      return String(error);
+    }
+  };
+
+  return {
+    overlayPath,
+    overlayOptions,
+    setOverlayOptions,
+    overlayPreview,
+    gifPreviewUrl,
+    chooseOverlayGif
+  };
 }

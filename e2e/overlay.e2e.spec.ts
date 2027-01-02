@@ -7,6 +7,8 @@ const overlayPage = readOverlay('overlay.html').replace('/* render.js */', () =>
   readOverlay('render.js').replace('export function', 'function')
 );
 
+const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAP8AAAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==';
+
 const song = {
   videoId: 'aaaaaaaaaaa',
   title: 'A </script> title',
@@ -15,7 +17,9 @@ const song = {
   next: 'Song B',
   showThumbnail: false,
   colors: null,
-  progress: null
+  progress: null,
+  gif: '',
+  dancing: false
 };
 
 test('the OBS page shows a song, updates it in place and hides it', async ({ page }) => {
@@ -48,6 +52,57 @@ test('the OBS page shows a song, updates it in place and hides it', async ({ pag
 
   await show(null);
   await expect(card).not.toHaveClass('visible');
+});
+
+test('the GIF only dances while a song plays', async ({ page }) => {
+  const show = (value: object | null) =>
+    page.evaluate((next) => (window as any).showSong(next, '__VERSION__'), value);
+  const gif = page.locator('#gif');
+  await page.setContent(overlayPage);
+  await show(song);
+  await expect(page.locator('#card')).toHaveClass('visible');
+  await expect(gif).toBeHidden();
+
+  await show({ ...song, gif: GIF, dancing: true });
+  await expect(gif).toHaveCSS('opacity', '1');
+  await show({ ...song, gif: GIF, dancing: false });
+  await expect(gif).toHaveCSS('opacity', '0');
+  await show({ ...song, gif: GIF, dancing: true });
+  await expect(gif).toHaveCSS('opacity', '1');
+  await show(null);
+  await expect(gif).toHaveCSS('opacity', '0');
+});
+
+test('a GIF can be chosen for the overlay', async ({ page }) => {
+  await page.addInitScript((gif) => {
+    let choices = 0;
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        transformCallback: () => 0,
+        invoke: async (command: string) => {
+          if (command === 'load_overlay_gif') {
+            return Uint8Array.from(atob(gif.split(',')[1]), (char) => char.charCodeAt(0)).buffer;
+          }
+          if (command !== 'choose_overlay_gif') return null;
+          choices += 1;
+          if (choices === 1) throw 'This file is not a GIF.';
+          return true;
+        }
+      }
+    });
+  }, GIF);
+  await page.goto('/settings');
+  const toggle = page.getByRole('switch', { name: /dancing GIF/ });
+  await expect(toggle).toBeDisabled();
+
+  const choose = page.getByRole('button', { name: 'Choose GIF' });
+  await choose.click();
+  await expect(page.getByText('This file is not a GIF.')).toBeVisible();
+  await expect(toggle).toBeDisabled();
+
+  await choose.click();
+  await expect(toggle).toBeChecked();
+  await expect(page.locator('#gif')).toHaveAttribute('src', GIF);
 });
 
 test('the OBS page reloads once the app has replaced it', async ({ page }) => {

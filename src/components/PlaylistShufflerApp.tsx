@@ -68,6 +68,8 @@ export type PlaylistShufflerOutletContext = {
   overlayOptions: OverlayOptions;
   setOverlayOptions: (options: OverlayOptions) => void;
   overlayPreview: OverlaySong;
+  gifPreviewUrl: string;
+  chooseOverlayGif: () => Promise<string>;
   nowPlayingFolder: string;
   nowPlayingFilePath: string;
   isWebNowPlayingMode: boolean;

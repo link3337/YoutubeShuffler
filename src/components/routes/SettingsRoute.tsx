@@ -20,6 +20,8 @@ export default function SettingsRoute() {
     disconnectTwitchChat,
     overlayPath,
     overlayPreview,
+    gifPreviewUrl,
+    chooseOverlayGif,
     overlayOptions,
     setOverlayOptions,
     nowPlayingFolder,
@@ -61,6 +63,8 @@ export default function SettingsRoute() {
           <OverlayCard
             overlayPath={overlayPath}
             preview={overlayPreview}
+            gifPreviewUrl={gifPreviewUrl}
+            onChooseGif={chooseOverlayGif}
             options={overlayOptions}
             onOptionsChange={setOverlayOptions}
           />

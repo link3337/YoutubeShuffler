@@ -17,10 +17,14 @@ export type OverlaySong = {
   showThumbnail: boolean;
   colors: { background: string; text: string; accent: string } | null;
   progress: OverlayProgress | null;
+  /** File next to the page, or '' for none. */
+  gif: string;
+  dancing: boolean;
 };
 
 export function renderOverlay(
   root: Document | ShadowRoot,
   song: OverlaySong,
-  thumbnailUrl?: string
+  thumbnailUrl?: string,
+  gifUrl?: string
 ): void;
