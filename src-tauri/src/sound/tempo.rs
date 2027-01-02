@@ -1,9 +1,8 @@
-//! Finds the tempo and the strength of the bass in mono samples.
+//! Finds the tempo in mono samples.
 
 use super::SAMPLE_RATE;
 
 const ONSETS_PER_SECOND: usize = 200;
-const LEVELS_PER_SECOND: u32 = 30;
 /// Shorter samples gave wrong results with real songs.
 const TEMPO_SECONDS: usize = 20;
 const MAX_TEMPO_SECONDS: usize = 40;
@@ -11,7 +10,7 @@ const MAX_TEMPO_SECONDS: usize = 40;
 const MIN_BEAT_STRENGTH: f64 = 0.08;
 
 #[derive(Default)]
-pub struct Analyzer {
+pub struct TempoFinder {
     low: f64,
     low_mid: f64,
     onset_samples: u32,
@@ -20,12 +19,9 @@ pub struct Analyzer {
     /// How much louder each moment is than the one before.
     onsets: Vec<f64>,
     onsets_until_tempo: usize,
-    level_samples: u32,
-    level_energy: f64,
-    peak: f64,
 }
 
-impl Analyzer {
+impl TempoFinder {
     pub fn new() -> Self {
         Self {
             onsets_until_tempo: TEMPO_SECONDS * ONSETS_PER_SECOND,
@@ -33,8 +29,7 @@ impl Analyzer {
         }
     }
 
-    /// Returns the strength of the bass from 0 to 1, `LEVELS_PER_SECOND` times a second.
-    pub fn push(&mut self, sample: f64) -> Option<f64> {
+    pub fn push(&mut self, sample: f64) {
         // Splits the sound at about 150 Hz and 2 kHz.
         self.low += 0.0195 * (sample - self.low);
         self.low_mid += 0.23 * (sample - self.low_mid);
@@ -46,10 +41,6 @@ impl Analyzer {
         if self.onset_samples == SAMPLE_RATE / ONSETS_PER_SECOND as u32 {
             self.finish_onset();
         }
-
-        self.level_energy += self.low * self.low;
-        self.level_samples += 1;
-        (self.level_samples == SAMPLE_RATE / LEVELS_PER_SECOND).then(|| self.finish_level())
     }
 
     fn finish_onset(&mut self) {
@@ -63,18 +54,6 @@ impl Analyzer {
         self.onset_samples = 0;
         self.onsets.push(onset);
         self.onsets_until_tempo = self.onsets_until_tempo.saturating_sub(1);
-    }
-
-    /// Relative to the last few seconds, so the volume of the player does not matter.
-    fn finish_level(&mut self) -> f64 {
-        let loudness = (self.level_energy / self.level_samples as f64).sqrt();
-        self.level_energy = 0.0;
-        self.level_samples = 0;
-        self.peak = loudness.max(self.peak * 0.99);
-        if self.peak < 1e-5 {
-            return 0.0;
-        }
-        (1.0 + 20.0 * (loudness / self.peak).max(1e-6).log10() / 12.0).clamp(0.0, 1.0)
     }
 
     /// Returns the beats per minute once the beat is clear. Looks again every `TEMPO_SECONDS`.
@@ -146,51 +125,40 @@ mod tests {
         *state as f64 / u32::MAX as f64 - 0.5
     }
 
-    fn analyze(seconds: u32, mut sample: impl FnMut(f64) -> f64) -> (Option<f64>, Vec<f64>) {
-        let mut analyzer = Analyzer::new();
-        let levels = (0..seconds * SAMPLE_RATE)
-            .filter_map(|i| analyzer.push(sample(i as f64)))
-            .collect();
-        (analyzer.tempo(), levels)
+    fn analyze(seconds: u32, mut sample: impl FnMut(f64) -> f64) -> Option<f64> {
+        let mut tempo_finder = TempoFinder::new();
+        for i in 0..seconds * SAMPLE_RATE {
+            tempo_finder.push(sample(i as f64));
+        }
+        tempo_finder.tempo()
     }
 
     /// A bass drum on every beat, with a quiet hiss.
-    fn drum(bpm: f64, volume: f64) -> impl FnMut(f64) -> f64 {
+    fn drum(bpm: f64) -> impl FnMut(f64) -> f64 {
         let mut state = 1;
         move |i| {
             let since_beat = i % (SAMPLE_RATE as f64 * 60.0 / bpm);
             let kick = (-since_beat / 4000.0).exp() * (since_beat * 0.0079).sin();
-            volume * (0.5 * kick + 0.02 * noise(&mut state))
+            0.5 * kick + 0.02 * noise(&mut state)
         }
     }
 
     #[test]
     fn finds_the_tempo() {
         for bpm in [75.0, 90.0, 128.0] {
-            assert_eq!(analyze(20, drum(bpm, 1.0)).0, Some(bpm));
+            assert_eq!(analyze(20, drum(bpm)), Some(bpm));
         }
     }
 
     #[test]
     fn needs_enough_sound_for_a_tempo() {
-        assert_eq!(analyze(19, drum(90.0, 1.0)).0, None);
+        assert_eq!(analyze(19, drum(90.0)), None);
     }
 
     #[test]
     fn finds_no_tempo_without_a_beat() {
         let mut state = 1;
-        assert_eq!(analyze(20, |_| noise(&mut state)).0, None);
-        assert_eq!(analyze(20, |_| 0.0).0, None);
-    }
-
-    #[test]
-    fn levels_follow_the_beat_at_any_volume() {
-        for volume in [1.0, 0.05] {
-            let (_, levels) = analyze(5, drum(90.0, volume));
-            let settled = &levels[30..];
-            assert!(settled.iter().any(|level| *level > 0.9));
-            assert!(settled.iter().any(|level| *level < 0.1));
-        }
-        assert!(analyze(1, |_| 0.0).1.iter().all(|level| *level == 0.0));
+        assert_eq!(analyze(20, |_| noise(&mut state)), None);
+        assert_eq!(analyze(20, |_| 0.0), None);
     }
 }

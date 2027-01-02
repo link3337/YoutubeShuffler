@@ -1,4 +1,4 @@
-//! Passes the bass level to the overlay as a script. OBS does not let the page connect to the
+//! Passes the strength of the beat to the overlay as a script. OBS does not let the page connect to the
 //! app.
 
 use std::fs::{File, OpenOptions};

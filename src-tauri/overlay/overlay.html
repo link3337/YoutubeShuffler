@@ -20,6 +20,10 @@
       opacity 0.4s,
       transform 0.05s linear;
   }
+  /* Jumps with the beat at once and only falls back gently. */
+  #gif.rising {
+    transition-duration: 0.4s, 0s;
+  }
   /* Keeps its place while paused, so the card does not change its size. */
   .dancing #card.visible ~ #gif {
     opacity: 1;
@@ -122,8 +126,12 @@
   let latest = null;
   let fade = 0;
 
+  let shownLevel = 0;
   function showLevel(level) {
-    document.getElementById('gif').style.setProperty('--level', level);
+    const gif = document.getElementById('gif');
+    gif.classList.toggle('rising', level > shownLevel);
+    gif.style.setProperty('--level', level);
+    shownLevel = level;
   }
 
   function showSong(song, version) {
@@ -161,6 +169,6 @@
     document.body.append(script);
   }
   refresh('now-playing.js', () => 1000);
-  // Holds the strength of the bass. Other systems than Windows do not write it.
-  refresh('level.js', () => (latest?.dancing ? 25 : 1000));
+  // Holds the strength of the beat. Other systems than Windows do not write it.
+  refresh('level.js', () => (latest?.dancing ? 15 : 1000));
 </script>

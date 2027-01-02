@@ -1,16 +1,18 @@
 //! Listens to what the player plays, so that the GIF in the overlay can dance to it. Nothing is
 //! recorded. The player itself is a YouTube page whose sound the app cannot read.
 
-mod analysis;
 mod capture;
+mod hits;
 mod level_file;
+mod tempo;
 
-use analysis::Analyzer;
+use hits::Hits;
 use level_file::LevelFile;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
 use tauri::{AppHandle, Emitter};
+use tempo::TempoFinder;
 
 const SAMPLE_RATE: u32 = 48_000;
 
@@ -82,17 +84,19 @@ fn follow_targets(app: &AppHandle, targets: &Receiver<Option<Target>>, mut level
             continue;
         };
 
-        let mut analyzer = Analyzer::new();
+        let mut tempo_finder = TempoFinder::new();
+        let mut hits = Hits::new();
         let mut find_tempo = song.find_tempo;
         let mut change = None;
         let result = capture::listen(process_id, |samples| {
             for sample in samples {
-                if let Some(level) = analyzer.push(*sample) {
+                tempo_finder.push(*sample);
+                if let Some(level) = hits.push(*sample) {
                     let _ = level_file.write(level);
                 }
             }
             if find_tempo {
-                if let Some(bpm) = analyzer.tempo() {
+                if let Some(bpm) = tempo_finder.tempo() {
                     find_tempo = false;
                     let video_id = song.video_id.clone();
                     let _ = app.emit("song-tempo", SongTempo { video_id, bpm });

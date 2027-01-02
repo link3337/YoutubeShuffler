@@ -119,7 +119,7 @@ Shows the thumbnail, title, artist and requester of the current song.
 
 Everything except the title can be switched off in the same card, which also has a live preview. Turn on **Show a progress bar** and **Show the next song** to add those, or **Choose GIF** to have one dance next to the song while it plays.
 
-On Windows, the GIF bounces with the bass and dances at the tempo of the song, which takes about 20 seconds to find the first time. If a song is read at half or double its tempo, correct it with **½×** or **2×** in the same card while it plays.
+On Windows, the GIF bounces with the beat and dances at the tempo of the song, which takes about 20 seconds to find the first time. If a song is read at half or double its tempo, correct it with **½×** or **2×** in the same card while it plays.
 
 The overlay can also use the colors of the app theme, which you choose under **Settings** > **Appearance**.
 
