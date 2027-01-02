@@ -110,11 +110,13 @@ export function useQueuePlayer(writeNowPlaying: (title: string) => Promise<void>
     pendingRequestsRef.current.forgetMissing(queuedIds);
   }, [queue]);
 
+  /** For when the queue is emptied. */
   const stopPlayer = useCallback(() => {
     playerRef.current?.stopVideo?.();
     // YouTube reports neither a pause nor an end for this.
     void releaseScreenWakeLock();
-  }, [releaseScreenWakeLock]);
+    void writeNowPlaying('');
+  }, [releaseScreenWakeLock, writeNowPlaying]);
 
   const playIndex = useCallback(
     (index: number) => {

@@ -212,3 +212,28 @@ test('a cleared queue can be brought back', async ({ page }) => {
   expect(await loaded(page)).toBe('bb');
   expect(await page.evaluate(() => window.player.playing)).toBe(true);
 });
+
+test('the text file for OBS is blank once the queue is empty', async ({ page }) => {
+  await page.addInitScript(() => {
+    const titles: string[] = [];
+    localStorage.setItem('ytpl_now_playing_template', 'Now: <title>');
+    Object.assign(window, {
+      titles,
+      __TAURI_INTERNALS__: {
+        transformCallback: () => 0,
+        invoke: async (command: string, { title }: { title?: string } = {}) => {
+          if (command === 'write_now_playing') titles.push(title ?? 'missing');
+          return 0;
+        }
+      }
+    });
+  });
+  await openWith(page, [R], 0);
+  const lastTitle = () => page.evaluate(() => (window as any).titles.at(-1));
+  await expect.poll(lastTitle).toContain('Now: ');
+
+  await page.locator('.queue-item').getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(lastTitle).toBe('');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(lastTitle).toContain('Now: ');
+});

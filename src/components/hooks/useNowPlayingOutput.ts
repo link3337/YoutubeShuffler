@@ -103,7 +103,8 @@ export function useNowPlayingOutput() {
   const writeNowPlaying = useCallback(
     async (title: string) => {
       try {
-        const renderedTitle = applyNowPlayingTemplate(nowPlayingTemplate, title);
+        // Without a song, the text around the title is left out too.
+        const renderedTitle = title ? applyNowPlayingTemplate(nowPlayingTemplate, title) : '';
         if (isWebNowPlayingMode) {
           const handle = webNowPlayingFileHandleRef.current;
           if (!handle) {
