@@ -39,7 +39,7 @@ The app runs on the desktop (Windows, macOS, Linux) or as a website. Some featur
 ### Playlists
 
 - **Refresh** (desktop) adds songs that are new on YouTube to a saved playlist. Nothing is removed from it. Playlists saved by older versions ask for their link once.
-- **Export** saves a playlist as a file you can send to others. They load it with **Import playlist .json**, in the desktop app or on the website. Files from **Export queue JSON** work too.
+- **Export** saves a playlist as a file you can send to others. They load it with **Import playlist .json**, in the desktop app or on the website. Files from **Export** in the queue work too.
 - **Shuffle at end**, below the player, creates a new order each time the queue ends instead of repeating the same one.
 
 ### Export a playlist with yt-dlp

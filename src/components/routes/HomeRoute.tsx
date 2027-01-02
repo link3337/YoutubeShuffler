@@ -15,16 +15,12 @@ export default function HomeRoute() {
     manualInput,
     setManualInput,
     queue,
-    loopCurrentSong,
-    setLoopCurrentSong,
     status,
     message,
     handleImportYtdlp,
     handleImportHtml,
     handleImportUrl,
     isWebNowPlayingMode,
-    reshuffleKeepCurrent,
-    handleExportQueue,
     handleLoadManual,
     handleClear,
     importedPlaylists,
@@ -44,15 +40,11 @@ export default function HomeRoute() {
       {!queue.length && <Header />}
       <SimpleGrid cols={{ base: 1, md: 2, xl: 2 }} spacing="md">
         <ImportCard
-          hasQueue={queue.length > 0}
           onImportYtdlp={handleImportYtdlp}
           onImportHtml={handleImportHtml}
           // yt-dlp only runs in the desktop app.
           onImportUrl={isWebNowPlayingMode ? undefined : handleImportUrl}
-          onReshuffle={reshuffleKeepCurrent}
-          onExportQueue={handleExportQueue}
           onOpenManualInput={() => setManualModalOpened(true)}
-          onToggleLoopCurrentSong={() => setLoopCurrentSong(!loopCurrentSong)}
         />
 
         <ImportedPlaylistsCard

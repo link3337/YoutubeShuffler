@@ -10,13 +10,14 @@ import {
   Text,
   TextInput
 } from '@mantine/core';
-import { IconPlaylist, IconVolume } from '@tabler/icons-react';
+import { IconArrowsShuffle, IconFileExport, IconPlaylist, IconVolume } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import type { VideoItem } from '../types';
+import type { MessageState, VideoItem } from '../types';
 import { formatDuration, formatDurationClock } from '../utils/playlist';
-import { isRequestItem } from '../utils/queue';
+import { isRequestItem, parseRequestTitle } from '../utils/queue';
 import copyTextToClipboard from '../utils/util';
 import { CardTitle } from './CardTitle';
+import { RequesterBadge } from './RequesterBadge';
 import { useCompactQueue } from './hooks/useDisplayOptions';
 import './Queue.css';
 import QueueContextMenu from './QueueContextMenu';
@@ -29,6 +30,8 @@ type QueueProps = {
   onMoveIndex: (from: number, to: number) => void;
   onPlayIndexNext: (index: number) => void;
   onRemoveAllRequests: () => void;
+  onReshuffle: () => void;
+  onExportQueue: () => Promise<MessageState | null>;
   savedPlaylistName?: string | null;
   savedPlaylistVideoIds?: ReadonlySet<string>;
   onRemoveFromSavedPlaylist?: (index: number) => void;
@@ -44,6 +47,8 @@ export function Queue({
   onMoveIndex,
   onPlayIndexNext,
   onRemoveAllRequests,
+  onReshuffle,
+  onExportQueue,
   savedPlaylistName,
   savedPlaylistVideoIds,
   onRemoveFromSavedPlaylist,
@@ -52,6 +57,7 @@ export function Queue({
 }: QueueProps) {
   const [compact] = useCompactQueue();
   const [pendingPlaylistRemoval, setPendingPlaylistRemoval] = useState<number | null>(null);
+  const [exportResult, setExportResult] = useState<MessageState | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [useRegexSearch, setUseRegexSearch] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
@@ -187,6 +193,46 @@ export function Queue({
                 </>
               )}
             </Group>
+            <Group gap="xs">
+              <Button
+                size="compact-sm"
+                leftSection={<IconArrowsShuffle size={14} />}
+                disabled={!queue.length}
+                onClick={onReshuffle}
+              >
+                Reshuffle
+              </Button>
+              <Button
+                size="compact-sm"
+                variant="default"
+                leftSection={<IconFileExport size={14} />}
+                disabled={!queue.length}
+                onClick={async () => setExportResult(await onExportQueue())}
+                aria-label="Export queue JSON"
+                title="Export queue JSON"
+              >
+                Export
+              </Button>
+            </Group>
+          </Group>
+          {exportResult && (
+            <Text
+              size="sm"
+              fw={600}
+              mb="xs"
+              c={exportResult.ok ? 'green' : 'red'}
+              style={{ overflowWrap: 'anywhere' }}
+            >
+              {exportResult.text}
+            </Text>
+          )}
+          <Group gap="sm" wrap="nowrap">
+            <TextInput
+              placeholder="Search queue by title or video ID"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.currentTarget.value)}
+              flex={1}
+            />
             <Checkbox
               label="Regex"
               size="xs"
@@ -194,11 +240,6 @@ export function Queue({
               onChange={(event) => setUseRegexSearch(event.currentTarget.checked)}
             />
           </Group>
-          <TextInput
-            placeholder="Search queue by title or video ID"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.currentTarget.value)}
-          />
         </Box>
         <ScrollArea className="queue-scroll">
           {filteredQueue.length ? (
@@ -253,7 +294,8 @@ export function Queue({
                 <Box className="queue-item-row">
                   <Text span className="queue-item-text">
                     <span className="queue-item-number">{index + 1}.</span>{' '}
-                    {item.title || item.videoId}
+                    {parseRequestTitle(item).title}{' '}
+                    <RequesterBadge name={parseRequestTitle(item).requestedBy} />
                   </Text>
                   {index === currentIndex && (
                     <IconVolume size={18} className="queue-item-current" aria-hidden />
@@ -283,7 +325,9 @@ export function Queue({
             ))
           ) : (
             <Text c="dimmed" size="sm" p="md">
-              No matching queue items.
+              {queue.length
+                ? 'No matching queue items.'
+                : 'The queue is empty. Import a playlist or load a saved one to start.'}
             </Text>
           )}
         </ScrollArea>
@@ -338,7 +382,7 @@ export function Queue({
           <Text size="sm" mb="md">
             Remove &quot;
             {pendingPlaylistRemoval != null
-              ? queue[pendingPlaylistRemoval]?.title || queue[pendingPlaylistRemoval]?.videoId
+              ? parseRequestTitle(queue[pendingPlaylistRemoval] ?? {}).title
               : ''}
             &quot; from {savedPlaylistName ? `"${savedPlaylistName}"` : 'the saved playlist'}? The
             current queue is not changed.

@@ -74,6 +74,6 @@ test('import fixture and queue search filters results', async ({ page }) => {
   await expect(matched).toBeVisible();
 
   // Ensure there is exactly one visible queue item after filtering
-  const queueButtons = page.locator('.queue-column').locator('role=button');
-  await expect(queueButtons).toHaveCount(1);
+  const queueItems = page.locator('.queue-item');
+  await expect(queueItems).toHaveCount(1);
 });

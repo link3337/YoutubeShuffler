@@ -107,7 +107,7 @@ export function useNowPlayingOutput() {
         if (isWebNowPlayingMode) {
           const handle = webNowPlayingFileHandleRef.current;
           if (!handle) {
-            updateMessage('Choose a local now playing output file in Settings first.');
+            // The file is optional, so this is not an error.
             return;
           }
 

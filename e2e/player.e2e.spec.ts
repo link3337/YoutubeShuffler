@@ -127,6 +127,17 @@ test('removing songs keeps playing the right one', async ({ page }) => {
   await expect(page.getByText('Queue is empty.').first()).toBeVisible();
 });
 
+test('requests show who asked for them', async ({ page }) => {
+  await openWith(page, [R, A], 0);
+  await expect(page.locator('.queue-item').first()).toHaveText(
+    /1\.\s*rrrrrrrrrrr\s*Requested by Viewer/
+  );
+  await expect(page.locator('.now-playing-card')).toContainText('Requested by Viewer');
+  await expect(page.getByText('[Request by')).toHaveCount(0);
+  // Playing without an output file for OBS is not an error.
+  await expect(page.getByText(/output file/)).toHaveCount(0);
+});
+
 test('desktop export reports where the file was saved', async ({ page }) => {
   await page.addInitScript(() => {
     let saves = 0;

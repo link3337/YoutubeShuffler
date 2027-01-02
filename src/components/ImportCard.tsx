@@ -1,9 +1,18 @@
 import { CodeHighlight } from '@mantine/code-highlight';
-import { Anchor, Button, Card, Code, Group, Stack, Text, TextInput } from '@mantine/core';
+import {
+  Accordion,
+  Anchor,
+  Button,
+  Card,
+  Code,
+  Group,
+  Stack,
+  Text,
+  TextInput
+} from '@mantine/core';
 import { IconDownload } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { EXTERNAL_LINKS } from '../constants/links';
-import type { MessageState } from '../types';
 import { CardTitle } from './CardTitle';
 
 const COMMAND_STYLES = {
@@ -24,28 +33,20 @@ const COMMAND_STYLES = {
 } as const;
 
 type ImportCardProps = {
-  hasQueue: boolean;
   onImportYtdlp: () => void;
   onImportHtml: () => void;
   onImportUrl?: (input: string) => Promise<boolean>;
-  onReshuffle: () => void;
-  onExportQueue: () => Promise<MessageState | null>;
   onOpenManualInput: () => void;
-  onToggleLoopCurrentSong: () => void;
 };
 
 export function ImportCard({
-  hasQueue,
   onImportYtdlp,
   onImportHtml,
   onImportUrl,
-  onReshuffle,
-  onExportQueue,
   onOpenManualInput
 }: ImportCardProps) {
   const [url, setUrl] = useState('');
   const [isImportingUrl, setIsImportingUrl] = useState(false);
-  const [exportResult, setExportResult] = useState<MessageState | null>(null);
 
   const handleUrlSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -90,55 +91,42 @@ export function ImportCard({
           <Button variant="light" onClick={onImportHtml}>
             Import playlist page source&nbsp;<Code>.html</Code>
           </Button>
-        </Group>
-
-        <Group gap="xs" wrap="wrap">
-          <Button onClick={onReshuffle} disabled={!hasQueue}>
-            Reshuffle
-          </Button>
-          <Button
-            variant="default"
-            onClick={async () => setExportResult(await onExportQueue())}
-            disabled={!hasQueue}
-          >
-            Export queue JSON
-          </Button>
           <Button variant="default" onClick={onOpenManualInput}>
             Open Manual Input
           </Button>
         </Group>
-        {exportResult && (
-          <Text
-            size="sm"
-            fw={600}
-            c={exportResult.ok ? 'green' : 'red'}
-            style={{ overflowWrap: 'anywhere' }}
-          >
-            {exportResult.text}
-          </Text>
-        )}
 
-        <Text size="xs" c="dimmed">
-          <b>Recommended: Faster export without metadata:</b> generate playlist.json via{' '}
-          <Anchor href={EXTERNAL_LINKS.ytDlpRepo} target="_blank" rel="noreferrer">
-            yt-dlp
-          </Anchor>
-        </Text>
-        <CodeHighlight
-          language="bash"
-          code={'yt-dlp.exe --flat-playlist -J "PLAYLIST_URL" > playlist.json'}
-          styles={COMMAND_STYLES}
-        />
-        <Text size="xs" c="dimmed">
-          <b>For playlist including metadata (duration, etc.):</b>
-        </Text>
-        <CodeHighlight
-          language="bash"
-          code={
-            'yt-dlp.exe --skip-download --dump-single-json --no-warnings "PLAYLIST_URL" > playlist.json'
-          }
-          styles={COMMAND_STYLES}
-        />
+        {/* The website cannot import by URL, so the commands are needed there. */}
+        <Accordion variant="separated" defaultValue={onImportUrl ? null : 'yt-dlp'}>
+          <Accordion.Item value="yt-dlp">
+            <Accordion.Control>Export a playlist with yt-dlp</Accordion.Control>
+            <Accordion.Panel>
+              <Stack gap="sm">
+                <Text size="xs" c="dimmed">
+                  <b>Recommended: Faster export without metadata:</b> generate playlist.json via{' '}
+                  <Anchor href={EXTERNAL_LINKS.ytDlpRepo} target="_blank" rel="noreferrer">
+                    yt-dlp
+                  </Anchor>
+                </Text>
+                <CodeHighlight
+                  language="bash"
+                  code={'yt-dlp.exe --flat-playlist -J "PLAYLIST_URL" > playlist.json'}
+                  styles={COMMAND_STYLES}
+                />
+                <Text size="xs" c="dimmed">
+                  <b>For playlist including metadata (duration, etc.):</b>
+                </Text>
+                <CodeHighlight
+                  language="bash"
+                  code={
+                    'yt-dlp.exe --skip-download --dump-single-json --no-warnings "PLAYLIST_URL" > playlist.json'
+                  }
+                  styles={COMMAND_STYLES}
+                />
+              </Stack>
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion>
       </Stack>
     </Card>
   );

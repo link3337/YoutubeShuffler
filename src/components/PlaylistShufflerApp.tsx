@@ -154,6 +154,8 @@ export default function PlaylistShufflerApp({
           onMoveIndex={player.moveQueueItem}
           onPlayIndexNext={player.playItemNext}
           onRemoveAllRequests={player.removeAllRequestedSongs}
+          onReshuffle={player.reshuffleKeepCurrent}
+          onExportQueue={player.handleExportQueue}
           savedPlaylistName={queueSourcePlaylist?.name ?? null}
           savedPlaylistVideoIds={queueSourcePlaylist?.videoIds}
           onRemoveFromSavedPlaylist={

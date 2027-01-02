@@ -1,6 +1,6 @@
 import { SimpleGrid } from '@mantine/core';
 import type { RefObject } from 'react';
-import type { VideoItem } from '../types';
+import type { MessageState, VideoItem } from '../types';
 import PlayerArea from './PlayerArea';
 import Queue from './Queue';
 
@@ -17,6 +17,8 @@ type PlayerQueueSectionProps = {
   onMoveIndex: (from: number, to: number) => void;
   onPlayIndexNext: (index: number) => void;
   onRemoveAllRequests: () => void;
+  onReshuffle: () => void;
+  onExportQueue: () => Promise<MessageState | null>;
   savedPlaylistName?: string | null;
   savedPlaylistVideoIds?: ReadonlySet<string>;
   onRemoveFromSavedPlaylist?: (index: number) => void;
@@ -40,6 +42,8 @@ export function PlayerQueueSection({
   onMoveIndex,
   onPlayIndexNext,
   onRemoveAllRequests,
+  onReshuffle,
+  onExportQueue,
   savedPlaylistName,
   savedPlaylistVideoIds,
   onRemoveFromSavedPlaylist,
@@ -75,6 +79,8 @@ export function PlayerQueueSection({
         onMoveIndex={onMoveIndex}
         onPlayIndexNext={onPlayIndexNext}
         onRemoveAllRequests={onRemoveAllRequests}
+        onReshuffle={onReshuffle}
+        onExportQueue={onExportQueue}
         savedPlaylistName={savedPlaylistName}
         savedPlaylistVideoIds={savedPlaylistVideoIds}
         onRemoveFromSavedPlaylist={onRemoveFromSavedPlaylist}
